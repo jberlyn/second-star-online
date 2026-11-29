@@ -240,6 +240,33 @@ function exactRow(key: string, name: string, row: Obj, masterworks: readonly str
   return out;
 }
 
+type CooldownRow = NonNullable<ItemDefinition["cooldowns"]>[number];
+
+/**
+ * The deciding swing rows (each slot's last row with delays, every row with a speed-up), as a
+ * definition's one row a slot: that last row's delays and the speed-ups added up, as they play.
+ */
+function mergeCooldowns(rows: readonly CooldownRow[]): CooldownRow[] {
+  const bySlot = new Map<CooldownRow["slot"], CooldownRow>();
+  for (const r of rows) {
+    const cur: CooldownRow = bySlot.get(r.slot) ?? { slot: r.slot };
+    if (r.atDelay !== undefined && r.actionDelay !== undefined) {
+      cur.atDelay = r.atDelay;
+      cur.actionDelay = r.actionDelay;
+    }
+    if (r.speedUp !== undefined) {
+      cur.speedUp = Math.min(1000, (cur.speedUp ?? 0) + r.speedUp);
+    }
+    bySlot.set(r.slot, cur);
+  }
+  // Fields in the schema's order: slot, the delays, the speed-up.
+  return [...bySlot.values()].map((r) => ({
+    slot: r.slot,
+    ...(r.atDelay === undefined ? {} : { atDelay: r.atDelay, actionDelay: r.actionDelay }),
+    ...(r.speedUp === undefined ? {} : { speedUp: r.speedUp }),
+  }));
+}
+
 /** The masterworks made from `name` (craft `smith.masterwork` and `masterworks`). */
 function masterworksOf(name: string, craft: ContentData["craft"] | undefined): string[] {
   return craft ? masterworksOfIn(name, craft) : [];
@@ -324,7 +351,7 @@ export function seedDefinition(
         def.gear = list();
         break;
       case "itemRules swing.cooldowns":
-        def.cooldowns = list();
+        def.cooldowns = mergeCooldowns(list());
         break;
       case "itemRules swing.sounds":
         def.sound = first.sound as string | null;
@@ -656,12 +683,15 @@ function compileUncached(
           : definitionRows(def, key);
       const list = inserts.get(key) ?? [];
       if (key === "itemRules swing.cooldowns") {
-        // The cooldown table's last matching row wins across every worn slot (a ring's row after
-        // a sword's sets both delays), so each row goes where the item's deciding row for its slot
-        // was: a seed saved unchanged keeps the loadout's winner.
+        // The cooldown table's last matching row with delays wins across every worn slot (a
+        // ring's row after a sword's sets both delays), so each row goes where the item's last
+        // row with delays for its slot was (speed-ups add up wherever they stand): a seed saved
+        // unchanged keeps the loadout's winner.
         for (const r of own) {
           const same = (hit?.rows ?? []).filter((h) => (h.raw as Obj).slot === r.slot);
-          const at = same.length > 0 ? Math.max(...same.map((h) => h.index)) : Infinity;
+          const delays = same.filter((h) => (h.raw as Obj).atDelay !== undefined);
+          const by = delays.length > 0 ? delays : same;
+          const at = by.length > 0 ? Math.max(...by.map((h) => h.index)) : Infinity;
           list.push({ at, rows: [exactRow(key, name, r, masterworks)] });
         }
       } else {

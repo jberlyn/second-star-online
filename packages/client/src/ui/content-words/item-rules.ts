@@ -485,13 +485,20 @@ export const itemRulesWords: WordBook = {
   // Swing.
   "swing.cooldowns": {
     label: "Swing delays",
-    help: "How long a worn item makes a player wait after a swing; the last matching row counts.",
+    help: "How long a worn item makes a player wait after a swing. The last matching row with waits sets both waits; then every matching row's speed-up comes off both, adding up, never below 1.",
     noun: "row",
   },
-  "swing.cooldowns.[].atDelay": { label: "Wait to attack again", help: "In 1/20ths of a second." },
+  "swing.cooldowns.[].atDelay": {
+    label: "Wait to attack again",
+    help: "In 1/20ths of a second. Set both waits or neither.",
+  },
   "swing.cooldowns.[].actionDelay": {
     label: "Wait to do anything else",
-    help: "In 1/20ths of a second.",
+    help: "In 1/20ths of a second. Set both waits or neither.",
+  },
+  "swing.cooldowns.[].speedUp": {
+    label: "Speeds up by",
+    help: "1/20ths of a second off both waits, adding up with every other matching row's (a ring's 1 and wings' 2 make 3 off).",
   },
   "swing.sounds": {
     label: "Swing sounds",

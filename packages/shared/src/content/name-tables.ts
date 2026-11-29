@@ -220,7 +220,7 @@ export const NAME_TABLES: Record<string, TableInfo> = {
     decides: "swing delays for a worn item",
     wins: "last",
     per: "slot",
-    note: "the row's slot is the worn slot it tests; the last matching row of the worn slots decides",
+    note: "the row's slot is the worn slot it tests; the last matching row with delays sets both delays, and every matching row's speed-up adds up",
   },
   "itemRules breaks.damaged": { decides: "what a broken item becomes", wins: "last" },
   // rollArmourBreak, rollWeaponBreak
@@ -539,10 +539,20 @@ export function matchTable(
     // "last" over the table, or for each slot or record (`per`).
     const per = info.per;
     const group = (r: NameRow): unknown => (per === "slot" ? r.raw.slot : r.subject);
-    deciding =
-      per === undefined
-        ? [rows.at(-1) as NameRow]
-        : rows.filter((r, i) => !rows.slice(i + 1).some((l) => group(l) === group(r)));
+    if (key === "itemRules swing.cooldowns") {
+      // Each slot's last row that sets the delays, and every row with a speed-up (they add up).
+      const delays = (r: NameRow) => r.raw.atDelay !== undefined;
+      deciding = rows.filter(
+        (r, i) =>
+          r.raw.speedUp !== undefined ||
+          (delays(r) && !rows.slice(i + 1).some((l) => delays(l) && group(l) === group(r))),
+      );
+    } else {
+      deciding =
+        per === undefined
+          ? [rows.at(-1) as NameRow]
+          : rows.filter((r, i) => !rows.slice(i + 1).some((l) => group(l) === group(r)));
+    }
   } else {
     deciding = rows;
   }

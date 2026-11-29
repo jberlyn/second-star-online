@@ -221,6 +221,43 @@ describe("item definitions compile into the tables (#30 stage 2)", () => {
     }
   });
 
+  test("a seed keeps an item's delay row and its stacked speed-ups, so it swings the same", () => {
+    const d = structuredClone(CLASSIC) as ContentData;
+    d.itemRules.swing.cooldowns = [
+      { match: "contains", pattern: "Sword", slot: "weapon", speedUp: 1 },
+      { match: "exact", pattern: "Long Sword", slot: "weapon", atDelay: 12, actionDelay: 12 },
+      { match: "exact", pattern: "Ring of Quickness", slot: "ring", atDelay: 10, actionDelay: 10 },
+      { match: "contains", pattern: "Long", slot: "weapon", speedUp: 2 },
+      { match: "exact", pattern: "Ring of Quickness", slot: "ring", speedUp: 1 },
+    ] as ContentData["itemRules"]["swing"]["cooldowns"];
+    const loadouts = () =>
+      [
+        { ...NO_EQUIPMENT, weapon: "Long Sword" },
+        { ...NO_EQUIPMENT, weapon: "Long Sword", ring: "Ring of Quickness" },
+        { ...NO_EQUIPMENT, weapon: "Short Sword", ring: "Ring of Quickness" },
+        { ...NO_EQUIPMENT, ring: "Ring of Quickness" },
+      ].map((e) => swingCooldowns(e, []).atDelay);
+    installContent(buildContentStore(d));
+    try {
+      // 12 - 3; the ring's later 10, - 4; the ring's 10 - 2; the ring's 10 - 1.
+      const before = loadouts();
+      expect(before).toEqual([9, 6, 8, 9]);
+      const sword = seedDefinition("Long Sword", resolveIn("Long Sword", d));
+      expect(sword.cooldowns).toEqual([
+        { slot: "weapon", atDelay: 12, actionDelay: 12, speedUp: 3 },
+      ]);
+      const ring = seedDefinition("Ring of Quickness", resolveIn("Ring of Quickness", d));
+      expect(ring.cooldowns).toEqual([{ slot: "ring", atDelay: 10, actionDelay: 10, speedUp: 1 }]);
+      // Saved unchanged, each alone and both together: every loadout swings as before.
+      for (const defs of [[sword], [ring], [sword, ring]]) {
+        installContent(buildContentStore({ ...d, items: { ...d.items, definitions: defs } }));
+        expect(loadouts()).toEqual(before);
+      }
+    } finally {
+      installContent(classic);
+    }
+  });
+
   test("a contains skill block with no pattern matches every weapon, and a definition leaves it", () => {
     const d = structuredClone(CLASSIC) as ContentData;
     d.attPower.attPower.skillBlocks = [
