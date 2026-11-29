@@ -67,9 +67,9 @@ function label(cls: string, text: string): HTMLDivElement {
  * The title footer that stands where the original's unFun Games credits (Internal #250) were: the
  * world's credit lines (`bindings.json` `game.credits`; Classic's credit 1.6), none when it gives none.
  */
-function credits(over: boolean): HTMLElement {
+function credits(): HTMLElement {
   const d = document.createElement("div");
-  d.className = over ? "title-credits title-over-picture" : "title-credits";
+  d.className = "title-credits";
   for (const text of gameCredits()) {
     d.append(label("title-credit", text));
   }
@@ -85,11 +85,9 @@ function titleOption(
   variant: "load" | "new",
   actionId: string,
   onClick: () => void,
-  over: boolean,
 ): HTMLButtonElement {
   const b = hit(text, actionId, onClick);
   b.classList.add("title-option", variant);
-  b.classList.toggle("title-over-picture", over);
   return b;
 }
 
@@ -112,7 +110,8 @@ export function titlePictureUrl(a: Pick<Assets, "index">): string | null {
  * name), the two working choices as art, and a footer with the world's credit lines (Classic's
  * credit the original). The original's Game Setup, Server Editor and Exit art is not shown. A
  * world's own title picture (`titlePictureUrl`) covers the stage in place of the backdrop, centred,
- * and the choices and credits are shadowed so they read over any picture.
+ * and the choices and credits are shadowed so they read over any picture. The engine's backdrop
+ * stays until the picture has loaded, so a picture that fails to load leaves the engine's.
  */
 export function titleScreen(
   a: Assets,
@@ -121,49 +120,43 @@ export function titleScreen(
   const picture = titlePictureUrl(a);
   const backdrop = document.createElement("div");
   backdrop.className = "title-backdrop";
-  if (picture) {
-    backdrop.classList.add("title-backdrop-own");
-    backdrop.style.backgroundImage = `url(${JSON.stringify(picture)})`;
-  }
   backdrop.setAttribute("role", "img");
   backdrop.setAttribute("aria-label", gameName());
+  const load = titleOption(
+    "Load Character",
+    "load",
+    "title-load-character",
+    () => {
+      go.sound(SOUND.click);
+      go.load();
+    },
+  );
+  const create = titleOption(
+    "New Character",
+    "new",
+    "title-new-character",
+    () => {
+      go.sound(SOUND.newCharacter);
+      go.create();
+    },
+  );
+  const footer = credits();
+  if (picture) {
+    const img = new Image();
+    img.onload = () => {
+      backdrop.classList.add("title-backdrop-own");
+      backdrop.style.backgroundImage = `url(${JSON.stringify(picture)})`;
+      for (const el of [load, create, footer]) {
+        el.classList.add("title-over-picture");
+      }
+    };
+    img.src = picture;
+  }
   const items: StageItem[] = [
     { el: backdrop, x: 0, y: 0, w: 800, h: 600, z: 1 },
-    {
-      el: titleOption(
-        "Load Character",
-        "load",
-        "title-load-character",
-        () => {
-          go.sound(SOUND.click);
-          go.load();
-        },
-        picture !== null,
-      ),
-      x: 240,
-      y: 341.5,
-      w: 320,
-      h: 46,
-      z: 20,
-    },
-    {
-      el: titleOption(
-        "New Character",
-        "new",
-        "title-new-character",
-        () => {
-          go.sound(SOUND.newCharacter);
-          go.create();
-        },
-        picture !== null,
-      ),
-      x: 240,
-      y: 394,
-      w: 320,
-      h: 46,
-      z: 20,
-    },
-    { el: credits(picture !== null), x: 200, y: 540, w: 400, h: 40, z: 2 },
+    { el: load, x: 240, y: 341.5, w: 320, h: 46, z: 20 },
+    { el: create, x: 240, y: 394, w: 320, h: 46, z: 20 },
+    { el: footer, x: 200, y: 540, w: 400, h: 40, z: 2 },
   ];
   return {
     items,

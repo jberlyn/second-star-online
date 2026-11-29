@@ -3,7 +3,7 @@
  * `screens`): the title screen covers the stage with it, centred, and shadows its choices and
  * credit lines so they read over it. Classic names none and is pinned unchanged.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import type { AssetIndex } from "@secondstaronline/data";
 import { classicData } from "@secondstaronline/data/classic";
@@ -34,7 +34,23 @@ function assets(screens?: Record<string, string>): Assets {
 
 installContent(buildContentStore(structuredClone(classicData) as ContentData));
 
+/** Images made by the title screen, loaded (or failed) when a test says. */
+const images: FakeImage[] = [];
+class FakeImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  src = "";
+  constructor() {
+    images.push(this);
+  }
+}
+const realImage = globalThis.Image;
+beforeEach(() => {
+  images.length = 0;
+  globalThis.Image = FakeImage as unknown as typeof Image;
+});
 afterEach(() => {
+  globalThis.Image = realImage;
   document.body.replaceChildren();
 });
 
@@ -65,6 +81,10 @@ describe("the title picture", () => {
     const a = assets({ titlebackdrop: file });
     expect(titlePictureUrl(a)).toBe(`/assets/${file}`);
     const { backdrop, options, credits } = title(a);
+    // The engine's backdrop until the picture has loaded.
+    expect(backdrop.className).toBe("title-backdrop");
+    expect(images.map((i) => i.src)).toEqual([`/assets/${file}`]);
+    images[0]?.onload?.();
     expect(backdrop.classList.contains("title-backdrop-own")).toBe(true);
     expect(backdrop.style.backgroundImage).toContain(`/assets/${file}`);
     for (const o of options) {
@@ -76,6 +96,17 @@ describe("the title picture", () => {
       "Load Character",
       "New Character",
     ]);
+  });
+
+  test("a picture that fails to load leaves the engine's backdrop, unshadowed", () => {
+    const a = assets({ titlebackdrop: `operator/screens/${"d".repeat(64)}.png` });
+    const { backdrop, options, credits } = title(a);
+    images[0]?.onerror?.();
+    expect(backdrop.className).toBe("title-backdrop");
+    expect(backdrop.style.backgroundImage).toBe("");
+    for (const o of [...options, credits]) {
+      expect(o.classList.contains("title-over-picture")).toBe(false);
+    }
   });
 
   test("a name that is not its own entry is never a picture", () => {
