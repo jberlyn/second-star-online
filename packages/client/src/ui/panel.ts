@@ -253,16 +253,19 @@ export const boxCentre = (col: keyof typeof BOX_X, row: number) => ({
 
 export const EQUIP_BOX: {
   slot: EquipSlot;
+  /** What the box is called to a screen reader. */
+  label: string;
   col: keyof typeof BOX_X;
   row: number;
   field: keyof EquipView;
 }[] = [
-  { slot: "Head", col: "left", row: 0, field: "head" },
-  { slot: "LeftHand", col: "left", row: 1, field: "weapon" },
-  { slot: "Feet", col: "left", row: 2, field: "feet" },
-  { slot: "Body", col: "right", row: 0, field: "body" },
-  { slot: "RightHand", col: "right", row: 1, field: "offHand" },
-  { slot: "Ring", col: "right", row: 2, field: "ring" },
+  { slot: "Head", label: "Head", col: "left", row: 0, field: "head" },
+  { slot: "LeftHand", label: "LeftHand", col: "left", row: 1, field: "weapon" },
+  { slot: "Feet", label: "Feet", col: "left", row: 2, field: "feet" },
+  { slot: "Body", label: "Body", col: "right", row: 0, field: "body" },
+  { slot: "RightHand", label: "RightHand", col: "right", row: 1, field: "offHand" },
+  // The accessory slot (gloves, rings, wings…), stored as 1.6's Ring slot.
+  { slot: "Ring", label: "Accessory", col: "right", row: 2, field: "ring" },
 ];
 
 /** An atlas sprite drawn with its bitmap centred on (cx, cy), whatever its regpoint. */
@@ -1213,7 +1216,9 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
           .get(box.slot)
           ?.setAttribute(
             "aria-label",
-            item === "NOTHING" ? `${box.slot}: empty` : `${box.slot}: take off ${itemLabel(item)}`,
+            item === "NOTHING"
+              ? `${box.label}: empty`
+              : `${box.label}: take off ${itemLabel(item)}`,
           );
       }
       drawDoll();

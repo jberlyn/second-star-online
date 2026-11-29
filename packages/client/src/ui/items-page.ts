@@ -174,7 +174,7 @@ const SLOT_TEXT: Record<string, string> = {
   Head: "Head",
   Body: "Body",
   Feet: "Feet",
-  Ring: "Ring",
+  Ring: "Accessory",
   No: "Nowhere: Equip refuses it",
 };
 
@@ -185,7 +185,7 @@ const SLOT_VAR_TEXT: Record<string, string> = {
   HeadE: "Head",
   BodyE: "Body",
   FeetE: "Feet",
-  RingE: "Ring",
+  RingE: "Accessory",
 };
 
 /** The worn slots gear bonuses and swing speeds are tested in. */
@@ -195,7 +195,7 @@ const WORN_TEXT: Record<string, string> = {
   head: "Head",
   body: "Body",
   feet: "Feet",
-  ring: "Ring",
+  ring: "Accessory",
 };
 
 const POWER_TEXT: Record<string, string> = {
@@ -210,7 +210,7 @@ const LAYER_TEXT: Record<string, string> = {
   weapon: "Weapon",
   shield: "Shield",
   helm: "Helmet",
-  gloves: "Gloves",
+  gloves: "Accessory (gloves, wings…)",
   body: "Body",
 };
 

@@ -18,7 +18,8 @@ import {
 } from "../../src/rules/core/fighter.ts";
 import type { Rng } from "../../src/rules/core/lingo.ts";
 import { rollYield } from "../../src/rules/crafting/gather.ts";
-import { useItem } from "../../src/rules/inventory/equip.ts";
+import { equipSlotFor, useItem } from "../../src/rules/inventory/equip.ts";
+import { paperdollLayers } from "../../src/rules/inventory/paperdoll.ts";
 import { type LootLine, rollKillLoot, rollLoot } from "../../src/rules/monsters/loot.ts";
 import { advancedLines, advancedText } from "../../src/rules/progression/progress.ts";
 import {
@@ -318,5 +319,28 @@ describe("{level} in the skill and level lines", () => {
       "You have advanced to level 4.",
       "You have advanced to level 5.",
     ]);
+  });
+});
+
+describe("the accessory slot (stored as 1.6's Ring slot)", () => {
+  test("an item marked for it equips there, and its worn picture draws on the character", () => {
+    install((d) => {
+      d.itemRules.equip.slots.push({ match: "contains", pattern: "Wings", slot: "Ring" });
+    });
+    expect(equipSlotFor("Angel Wings")).toBe("Ring");
+    const layers = paperdollLayers(
+      { head: 1, equip: { ...NO_EQUIPMENT, ring: "Angel Wings" } },
+      "F1",
+      "S",
+    );
+    expect(layers).toContain("Angel Wings-F1-S");
+    // Classic's rings still draw nothing (their alias), as before.
+    expect(
+      paperdollLayers(
+        { head: 1, equip: { ...NO_EQUIPMENT, ring: "Ring of Quickness" } },
+        "F1",
+        "S",
+      ),
+    ).not.toContain("Ring of Quickness-F1-S");
   });
 });

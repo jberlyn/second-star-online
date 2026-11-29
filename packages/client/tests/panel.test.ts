@@ -766,7 +766,7 @@ describe("panel sounds", () => {
   });
   test("divergence: the empty Ring × is silent like the other boxes, sending nothing", () => {
     const { panel, sent, sounds } = panelWith([]);
-    panel.el.querySelector<HTMLButtonElement>('[aria-label="Ring: empty"]')?.click();
+    panel.el.querySelector<HTMLButtonElement>('[aria-label="Accessory: empty"]')?.click();
     expect(sounds).toEqual([]);
     expect(sent).toEqual([]);
   });

@@ -3,7 +3,7 @@ import type { WordBook } from "../content-words.ts";
 
 /** The worn slots in 1.6's own naming (armour and breaks rows). */
 const SLOT_VARS = {
-  RingE: "Ring",
+  RingE: "Accessory",
   HeadE: "Head",
   BodyE: "Body",
   RightHandE: "Weapon hand",
@@ -18,7 +18,7 @@ const WORN = {
   weapon: "Weapon hand",
   offHand: "Off hand",
   feet: "Feet",
-  ring: "Ring",
+  ring: "Accessory",
 };
 
 /** A skill-book formula: a number, or steps applied in order. */
@@ -178,7 +178,7 @@ export const itemRulesWords: WordBook = {
       LeftHand: "Off hand",
       RightHand: "Weapon hand",
       Feet: "Feet",
-      Ring: "Ring",
+      Ring: "Accessory",
     },
   },
   "equip.twoHanded": { label: "Two-handed weapons", noun: "weapon" },
@@ -361,7 +361,7 @@ export const itemRulesWords: WordBook = {
       weapon: "Weapon",
       shield: "Shield",
       helm: "Helmet",
-      gloves: "Gloves",
+      gloves: "Accessory (gloves, wings…)",
       body: "Body armour",
     },
   },

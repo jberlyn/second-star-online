@@ -145,7 +145,7 @@ export const WORN_SLOT_NAMES: Record<EquipSlot, string> = {
   LeftHand: "as a weapon",
   RightHand: "in the off hand",
   Feet: "on the feet",
-  Ring: "on the hands (the ring slot)",
+  Ring: "in the accessory slot (gloves, rings, wings and the like)",
 };
 
 /** The renderer's rules from a set of item rules (a draft's, or the installed store's). */

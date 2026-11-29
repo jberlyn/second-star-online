@@ -136,7 +136,7 @@ const WORN: readonly [string, string][] = [
   ["weapon", "Weapon"],
   ["offHand", "Off hand"],
   ["feet", "Feet"],
-  ["ring", "Ring"],
+  ["ring", "Accessory"],
 ];
 
 const STAT_LABELS: readonly [keyof CharacterHub["sheet"]["stats"], string][] = [

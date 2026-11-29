@@ -53,7 +53,7 @@ const WORN: readonly [string, string][] = [
   ["weapon", "Weapon"],
   ["offHand", "Off hand"],
   ["feet", "Feet"],
-  ["ring", "Ring"],
+  ["ring", "Accessory"],
 ];
 
 const STAT_LABELS: Record<(typeof STAT_FIELDS)[number], string> = {

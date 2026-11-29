@@ -82,7 +82,7 @@ Because `contains` tests the entire name string, it also matches runtime-generat
 | Table (`item-rules.json`) | Decides | Wins | Result and default |
 |---|---|---|---|
 | `behaviours` | What an item does: a key, a book, a bow, a chest, a container and so on ([Item behaviours](#item-behaviours)) | Every match adds | `behaviour`; an item no row matches has none |
-| `equip.slots` | Equipment slot | Last | `slot` (`LeftHand` is weapon hand); default `No` (not equippable) |
+| `equip.slots` | Equipment slot | Last | `slot` (`LeftHand` is weapon hand; `Ring` is the **Accessory** slot, keeping 1.6's key so saves and packs still read: gloves, rings and anything else worn there, such as wings or an amulet); default `No` (not equippable) |
 | `equip.strength` | Strength needed to equip | Last | `strength`; default `0` |
 | `equip.twoHanded` | Two-handed weapons | Any | Boolean |
 | `equip.murder` | The item that needs the murder flag (a single row, not a list) | Match | Boolean |
@@ -94,7 +94,7 @@ Because `contains` tests the entire name string, it also matches runtime-generat
 | `use.books` | Mysticism needed for a spell book | Last | `mysticism`; default `1` |
 | `use.skillBooks` | Items that teach a skill when read (used up when they teach) | First | `skill`, `points` (a [formula](#formulas)), `xp` and `upTo`; see [Progression](#progression) |
 | `menu` | Item menu button in place of Equip | Last | `Cook`, `Mix`, `Build`, `Smith`, or `Storage`; default `Equip` |
-| `paperdoll.aliases` | Worn item sprite name | In order, per `layer` | `becomes` sprite name; default is the item's own name |
+| `paperdoll.aliases` | Worn item sprite name | In order, per `layer` | `becomes` sprite name; default is the item's own name. The `gloves` layer is the Accessory slot's: an item worn there draws its worn picture after the body and boots and before the head and helm (gloves, wings), unless an alias turns it into `NOTHING` (Classic's rings) |
 | `ground.blocks` | Ground items that block players and monsters; one the world placed cannot be picked up | Any | Boolean |
 | `ground.platforms` | Blocks until a skill or level reaches `atLeast` | Any | `needs` skill or `level` |
 | `ground.overlays` | Animated overlay on a ground item | First | `overlay`; default none |
@@ -106,7 +106,7 @@ Because `contains` tests the entire name string, it also matches runtime-generat
 | `pickup.ctrlTexts` | Line Ctrl says on a fixture | First | `text`; `unpause` ends Ctrl's pause |
 | `containers.capacity` | Lines a container holds | Last | `capacity`; default `containers.defaultCapacity` |
 | `containers.uniqueIds` | Containers assigned a `#id` in a bag | Any | Boolean |
-| `gear` | Stat bonus from worn item | Every match adds | `power` (`spell`, `blackArts`, `martialArts`, `attack`, `killXp`), `add`, `slot` |
+| `gear` | Stat bonus from worn item | Every match adds | `power` (`spell`, `blackArts`, `martialArts`, `attack`, `killXp`), `add`, `slot` (a worn slot: `head`, `body`, `weapon`, `offHand`, `feet` or `ring`, the Accessory slot; `swing.cooldowns` names slots the same way, and the armour and break rows as 1.6 did, `RingE` being the Accessory slot) |
 | `swing.cooldowns` | Swing delays for a worn item | Last (the delays); any (speed-ups) | `atDelay`, `actionDelay` (both or neither); default `14, 14`. `speedUp` (optional): frames taken off both delays after the last matching row sets them, added up over every matching row (a ring's 1 and wings' 2 make 3), never below 1. A row sets the delays, a speed-up or both |
 | `tools` | What a tool can do, and its swing ladder (see [Tools and gathering](#tools-and-gathering)) | Every match adds; last `ladder` | `can`, `tier`, `ladder`, `counter` |
 | `requires` | What an item needs before it is equipped or used (see [Requirements](#requirements)) | Every match must be met | `on` (`equip`, `use`), `needs` skill or `level`, `atLeast`, `text` |
