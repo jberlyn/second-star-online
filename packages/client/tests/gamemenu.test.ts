@@ -49,13 +49,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function start(w = 1024, h = 768) {
+function start(
+  w = 1024,
+  h = 768,
+  reconnect?: (stopped: () => boolean) => Promise<Connection | null>,
+) {
   window.innerWidth = w;
   window.innerHeight = h;
   const root = document.createElement("div");
   document.body.append(root);
   const c = conn();
-  const app = runApp(root, fakeAssets, c);
+  const app = runApp(root, fakeAssets, c, reconnect);
   return { root, c, app };
 }
 
@@ -269,5 +273,204 @@ describe("the desktop menu bar", () => {
     const s = 600 / 620;
     expect((b.root.querySelector(".stage") as HTMLElement).style.transform).toBe(`scale(${s})`);
     b.app.stop();
+  });
+});
+
+describe("instant return to title and reconnect", () => {
+  const vitals: ServerMsg = {
+    t: "vitals",
+    vitals: {
+      hp: 40,
+      hpMax: 50,
+      sp: 20,
+      spMax: 30,
+      exp: 10,
+      expNeeded: 100,
+      level: 2,
+    },
+  };
+
+  function deferredReconnect() {
+    const waiters: ((c: Connection | null) => void)[] = [];
+    const reconnect = () =>
+      new Promise<Connection | null>((resolve) => {
+        waiters.push(resolve);
+      });
+    return { reconnect, waiters };
+  }
+
+  test("Return To Title Screen shows the title immediately without flashing cleared bars, and ignores late messages from the dying socket", () => {
+    const { reconnect, waiters } = deferredReconnect();
+    const { root, c, app } = start(1024, 768, reconnect);
+    c.onMessage(welcome);
+    c.onMessage(SNAPSHOT);
+    c.onMessage(vitals);
+    // Open a room window whose onClose normally sends roomLeave.
+    c.onMessage({
+      t: "room",
+      title: "General Chat",
+      entering: "Entering General Chat",
+      users: ["Me"],
+    });
+    expect(root.querySelector(".bars")).not.toBeNull();
+
+    menuClick(root, "Game", "Return To Title Screen");
+
+    // Synchronously on the title screen, with the game view and bars already detached.
+    expect(c.sent).toEqual([{ t: "logout" }]);
+    expect(root.querySelector('[aria-label="Load Character"]')).not.toBeNull();
+    expect(root.querySelector(".bars")).toBeNull();
+    expect(titles(root)).toEqual(["Game"]);
+    expect(menuTexts(root, "Game")).toEqual(["Settings"]);
+    expect(waiters).toHaveLength(0);
+
+    // Late messages from the old socket before its close arrives cannot re-enter or alert.
+    c.onMessage(welcome);
+    c.onMessage({ t: "kicked", text: "stale kick" });
+    expect(root.querySelector('[aria-label="Load Character"]')).not.toBeNull();
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    app.stop();
+  });
+
+  test("logging in right after Return To Title Screen keeps the login screen and sends login once the fresh socket opens", async () => {
+    const { reconnect, waiters } = deferredReconnect();
+    const { root, c, app } = start(1024, 768, reconnect);
+    c.onMessage(welcome);
+    c.onMessage(SNAPSHOT);
+
+    menuClick(root, "Game", "Return To Title Screen");
+    (root.querySelector('[aria-label="Load Character"]') as HTMLElement).click();
+    const name = root.querySelector<HTMLInputElement>('[aria-label="Name"]')!;
+    const password = root.querySelector<HTMLInputElement>('[aria-label="Password"]')!;
+    name.value = "Me";
+    password.value = "secret";
+    (root.querySelector('[aria-label="OK"]') as HTMLElement).click();
+
+    // Must not send login on the dying socket.
+    expect(c.sent).toEqual([{ t: "logout" }]);
+
+    // Old socket finishes closing (4001): login screen stays intact and reconnect starts.
+    c.onGone(null);
+    expect(root.querySelector('[aria-label="Password"]')).not.toBeNull();
+    expect(waiters).toHaveLength(1);
+
+    // Fresh socket opens and immediately flushes the queued login.
+    const c2 = conn();
+    waiters[0]!(c2);
+    await Promise.resolve();
+    expect(c2.sent).toEqual([{ t: "login", name: "Me", password: "secret" }] as never);
+
+    // The new connection can enter the game normally.
+    c2.onMessage(welcome);
+    c2.onMessage(SNAPSHOT);
+    expect(root.querySelector(".bars")).not.toBeNull();
+    app.stop();
+  });
+
+  test("cancelling Login before the fresh connection opens drops the queued login", async () => {
+    const { reconnect, waiters } = deferredReconnect();
+    const { root, c, app } = start(1024, 768, reconnect);
+    c.onMessage(welcome);
+    c.onMessage(SNAPSHOT);
+
+    menuClick(root, "Game", "Return To Title Screen");
+    (root.querySelector('[aria-label="Load Character"]') as HTMLElement).click();
+    root.querySelector<HTMLInputElement>('[aria-label="Name"]')!.value = "Me";
+    root.querySelector<HTMLInputElement>('[aria-label="Password"]')!.value = "secret";
+    (root.querySelector('[aria-label="OK"]') as HTMLElement).click();
+    (root.querySelector('[aria-label="Cancel"]') as HTMLElement).click();
+
+    c.onGone(null);
+    const c2 = conn();
+    waiters[0]!(c2);
+    await Promise.resolve();
+    expect(c2.sent).toEqual([]);
+    app.stop();
+  });
+
+  test("unexpected disconnect and refused resume switch screens immediately without waiting for reconnect", async () => {
+    // Unexpected disconnect -> title screen + alert right away.
+    {
+      const { reconnect, waiters } = deferredReconnect();
+      const { root, c, app } = start(1024, 768, reconnect);
+      c.onMessage(welcome);
+      c.onMessage(SNAPSHOT);
+      c.onMessage(vitals);
+      c.onGone("Disconnected!", false);
+      expect(root.querySelector(".bars")).toBeNull();
+      expect(root.querySelector('[aria-label="Load Character"]')).not.toBeNull();
+      expect(root.querySelector('[role="alertdialog"]')?.textContent).toContain("Disconnected!");
+      expect(waiters).toHaveLength(1);
+      app.stop();
+    }
+
+    // Refused resume (relogin) -> Load Character prefilled + alert right away, login queues until reconnect.
+    {
+      const { reconnect, waiters } = deferredReconnect();
+      const { root, c, app } = start(1024, 768, reconnect);
+      c.onMessage(welcome);
+      c.onMessage(SNAPSHOT);
+      c.onGone("Your session has ended. Please log in again.", true);
+      expect(root.querySelector(".bars")).toBeNull();
+      expect(root.querySelector<HTMLInputElement>('[aria-label="Name"]')?.value).toBe("Me");
+      expect(root.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        "Your session has ended. Please log in again.",
+      );
+      root.querySelector<HTMLButtonElement>('[role="alertdialog"] .alert-ok')?.click();
+      root.querySelector<HTMLInputElement>('[aria-label="Password"]')!.value = "pw";
+      (root.querySelector('[aria-label="OK"]') as HTMLElement).click();
+      const c2 = conn();
+      waiters[0]!(c2);
+      await Promise.resolve();
+      expect(c2.sent).toEqual([{ t: "login", name: "Me", password: "pw" }] as never);
+      app.stop();
+    }
+  });
+
+  test("kick alert stays over the game until OK, then returns to title before reconnect finishes", async () => {
+    const { reconnect, waiters } = deferredReconnect();
+    const { root, c, app } = start(1024, 768, reconnect);
+    c.onMessage(welcome);
+    c.onMessage(SNAPSHOT);
+    c.onMessage(vitals);
+    c.onMessage({ t: "kicked", text: "You have been kicked." });
+    c.onGone(null);
+
+    // Behind the alert the game and bars remain intact until OK.
+    expect(root.querySelector(".bars")).not.toBeNull();
+    expect(root.querySelector<HTMLElement>(".hp-fill")?.style.width).not.toBe("0px");
+    expect(waiters).toHaveLength(0);
+
+    root.querySelector<HTMLButtonElement>('[role="alertdialog"] .alert-ok')?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Immediately on the title screen while reconnect is still pending.
+    expect(root.querySelector(".bars")).toBeNull();
+    expect(root.querySelector('[aria-label="Load Character"]')).not.toBeNull();
+    expect(waiters).toHaveLength(1);
+    app.stop();
+  });
+
+  test("an idle disconnect on the login screen preserves what the player typed and queues login", async () => {
+    const { reconnect, waiters } = deferredReconnect();
+    const { root, c, app } = start(1024, 768, reconnect);
+    (root.querySelector('[aria-label="Load Character"]') as HTMLElement).click();
+    const name = root.querySelector<HTMLInputElement>('[aria-label="Name"]')!;
+    const password = root.querySelector<HTMLInputElement>('[aria-label="Password"]')!;
+    name.value = "Hero";
+    password.value = "pass";
+
+    c.onGone(null);
+    expect(root.querySelector<HTMLInputElement>('[aria-label="Name"]')?.value).toBe("Hero");
+    expect(root.querySelector<HTMLInputElement>('[aria-label="Password"]')?.value).toBe("pass");
+    (root.querySelector('[aria-label="OK"]') as HTMLElement).click();
+    expect(c.sent).toEqual([]);
+
+    const c2 = conn();
+    waiters[0]!(c2);
+    await Promise.resolve();
+    expect(c2.sent).toEqual([{ t: "login", name: "Hero", password: "pass" }] as never);
+    app.stop();
   });
 });

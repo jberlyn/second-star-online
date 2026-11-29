@@ -265,7 +265,12 @@ export function hoverText(
   return name ? [name] : [];
 }
 
-export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App {
+export function runApp(
+  root: HTMLElement,
+  assets: Assets,
+  conn: Connection,
+  reconnect: (stopped: () => boolean) => Promise<Connection | null> = connectRetrying,
+): App {
   const initialLocal = loadLocalPrefsState();
   let prefs: PlayerPreferences = initialLocal.prefs;
   let confirmedPrefs: PlayerPreferences = initialLocal.prefs;
@@ -282,6 +287,26 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   let kickAlert: Promise<void> | null = null;
   let lastName = "";
   let stopped = false;
+  /**
+   * Connection lifecycle:
+   * - "open": `activeConn` is live and accepts messages directly.
+   * - "loggingOut": `{ t: "logout" }` was sent and the client already returned to the title screen;
+   *   stale messages from the dying socket are ignored until its close triggers `reconnect`.
+   * - "reconnecting": the previous connection ended and `reconnect` is opening a fresh one.
+   */
+  let activeConn: Connection = conn;
+  let connState: "open" | "loggingOut" | "reconnecting" = "open";
+  /** A pre-auth request submitted while logging out or reconnecting, sent once the fresh socket opens. */
+  let pendingPreAuth: Extract<ClientMsg, { t: "login" | "create" }> | null = null;
+  /** Whether the current connection has entered a character session (`welcome` / `snapshot`). */
+  let inSession = false;
+  const send = (m: ClientMsg) => {
+    if (connState === "open") {
+      activeConn.send(m);
+    } else if (m.t === "login" || m.t === "create") {
+      pendingPreAuth = m;
+    }
+  };
 
   // ---- menus (In-game menu) ----------------------------------------------------------------
   // The classic layout draws 1.6's menu bar above the stage.
@@ -304,7 +329,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   };
   const menuActions: MenuActions = {
     // Game > Return To Title Screen: in play it is today's Log out.
-    returnToTitle: () => (menuState.inPlay() ? conn.send({ t: "logout" }) : toTitle()),
+    returnToTitle: () => (inSession || menuState.inPlay() ? logout() : toTitle()),
     clearChat: () => chat.clear(),
     // Open Friend's List only reopens the window, without refilling it.
     openFriends: () => friends.window.open(),
@@ -320,7 +345,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         if (at) {
           worldPage.prefer(at.mx, at.my);
         }
-        conn.send({ t: "controlPanelOpen" });
+        send({ t: "controlPanelOpen" });
       }
     },
     playerSettings: () => {
@@ -329,17 +354,17 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     },
     editNewspaper: () => {
       news.openEditor();
-      conn.send({ t: "newspaperLoad" });
+      send({ t: "newspaperLoad" });
     },
     openClass: () => send({ t: "classOpen" }),
     openJournal: () => send({ t: "journalOpen" }),
     returnToGame: () => {
       if (editing) {
-        conn.send({ t: "editClose" });
+        send({ t: "editClose" });
       }
     },
     // Sent at once with no confirmation.
-    assassin: (mode) => conn.send({ t: "assassinGame", mode }),
+    assassin: (mode) => send({ t: "assassinGame", mode }),
   };
 
   // ---- game parts, built once ---------------------------------------------------------------
@@ -434,7 +459,6 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   const intent: Intent = { held: null, turn: false, pending: null };
   const input = createInputState(prefs.controlSet, prefs.keyBindings);
   let seq = 0;
-  const send = (m: ClientMsg) => conn.send(m);
   const sink: InputSink = {
     move(held: Dir | null, turn: boolean) {
       intent.held = held;
@@ -1535,6 +1559,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     }
   };
   const show = (s: Screen, title = false) => {
+    pendingPreAuth = null;
     releaseFocus();
     game = null;
     screen = s;
@@ -1689,10 +1714,10 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     skillsPage.published();
     gatheringPage.published();
   });
-  conn.onMessage = (msg: ServerMsg) => contentSync.receive(msg);
   const handleMessage = (msg: ServerMsg) => {
     switch (msg.t) {
       case "welcome":
+        inSession = true;
         questsOn = msg.quests === true;
         chatInput.maxLength = msg.rules.chatMaxChars;
         room.setMaxChars(msg.rules.chatMaxChars);
@@ -1729,6 +1754,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         kickAlert = showAlert(alerts, msg.text);
         return;
       case "snapshot": {
+        inSession = true;
         const prevMap = model.map?.name;
         if (!game) {
           enterGame();
@@ -2252,15 +2278,10 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         return;
     }
   };
-  conn.onGone = (text, relogin = false) => {
+  const resetSession = () => {
+    inSession = false;
     // Messages the dead session left waiting for a store must not reach the next one.
     contentSync.reset();
-    if (kickAlert) {
-      const shown = kickAlert;
-      kickAlert = null;
-      void shown.then(() => conn.onGone(text, relogin));
-      return;
-    }
     game = null;
     editing = null;
     deferredAlerts.length = 0;
@@ -2269,6 +2290,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     }
     permissions = new Set();
     menuBar.refresh();
+    releaseAll(input, sink);
     sign.close();
     who.window.close();
     friends.window.close();
@@ -2334,27 +2356,86 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     lastPresenceOn = null;
     model.peers.clear();
     model.map = null;
-    if (text) {
-      void showAlert(alerts, text);
-    }
+  };
+
+  const logout = () => {
+    const leaving = activeConn;
+    connState = "loggingOut";
+    // Tell the server before tearing down local state; it saves the character and closes this
+    // socket (4001), whose onGone opens a fresh connection in the background.
+    leaving.send({ t: "logout" });
+    resetSession();
+    toTitle();
+  };
+
+  const startReconnect = () => {
+    connState = "reconnecting";
     // Start over with a fresh connection, waiting out a server restart.
-    void connectRetrying(() => stopped).then((c) => {
+    void reconnect(() => stopped).then((c) => {
       if (!c || stopped) {
+        c?.close();
         return;
       }
-      conn.send = c.send;
-      conn.close = c.close;
-      c.onMessage = conn.onMessage;
-      c.onGone = conn.onGone;
-      // A refused resume (the session ran out while away) goes straight back to Load Character,
-      // with the name filled in; every other ending goes to the title.
-      if (relogin) {
-        toLogin(lastName || myName);
-      } else {
-        toTitle();
+      activeConn = c;
+      connState = "open";
+      bindConn(c);
+      if (pendingPreAuth) {
+        const queued = pendingPreAuth;
+        pendingPreAuth = null;
+        c.send(queued);
       }
     });
   };
+
+  const bindConn = (source: Connection) => {
+    source.onMessage = (msg: ServerMsg) => {
+      if (source !== activeConn || connState !== "open") {
+        return;
+      }
+      contentSync.receive(msg);
+    };
+    const handleGone = (text: string | null, relogin = false) => {
+      if (source !== activeConn || stopped || connState === "reconnecting") {
+        return;
+      }
+      if (connState === "loggingOut") {
+        // Return To Title Screen already tore down the session and switched screens; open a fresh
+        // connection without disturbing wherever the player navigated since.
+        startReconnect();
+        return;
+      }
+      // Messages the dead session left waiting for a store must not reach the next one.
+      contentSync.reset();
+      if (kickAlert) {
+        const shown = kickAlert;
+        kickAlert = null;
+        void shown.then(() => handleGone(text, relogin));
+        return;
+      }
+      const wasInSession = inSession;
+      const hadScreen = screen !== null;
+      // Switch out of "open" before closing windows so their close callbacks never send in-game
+      // intents on a dead socket or queue them for the next one.
+      connState = "reconnecting";
+      if (wasInSession || relogin) {
+        resetSession();
+        // A refused resume (the session ran out while away) goes straight back to Load Character,
+        // with the name filled in; every other ending goes to the title right away (before the
+        // fresh connection finishes) so cleared bars never show on a frozen game view.
+        if (relogin) {
+          toLogin(lastName || myName);
+        } else if (!hadScreen) {
+          toTitle();
+        }
+      }
+      if (text) {
+        void showAlert(alerts, text);
+      }
+      startReconnect();
+    };
+    source.onGone = handleGone;
+  };
+  bindConn(conn);
 
   // ---- chat input -------------------------------------------------------------------------
   // Enter opens the chat input; while it is open, keys type and arrows move the caret only.
@@ -2568,7 +2649,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       audio.dispose();
       menuBar.dispose();
       playerSettingsWin.dispose();
-      conn.close();
+      activeConn.close();
     },
   };
 }
