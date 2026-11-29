@@ -8,6 +8,7 @@
 import { content } from "../../content/store.ts";
 import type { Rng } from "../core/lingo.ts";
 import { type Bag, isCrystal } from "../inventory/inventory.ts";
+import { isQuestBound } from "../quests/authored.ts";
 
 /** One `INV|<item>:<N>` line (the quantity is part of the name, "15 Gold"). */
 export interface LootLine {
@@ -118,7 +119,10 @@ export function rollDeathDrop(who: DeathDropVictim, rules: DeathDropRules, rng: 
     // One of the bag's items at random, every line counting and crystals never (a bug fixed: 1.6
     // counted the filled lines among 1-8 and picked a line number up to that count, so it could
     // land on an empty line; its deliberate crystal exclusion is kept).
-    const items = who.bag.flatMap((l, i) => (l !== null && !isCrystal(l.item) ? [i] : []));
+    // A quest item never drops: it stays with its quest (authored quests).
+    const items = who.bag.flatMap((l, i) =>
+      l !== null && !isCrystal(l.item) && !isQuestBound(l.item) ? [i] : [],
+    );
     const slot = items[rng.random(items.length) - 1];
     if (slot === undefined || who.inVehicle) {
       return { kind: "none" };

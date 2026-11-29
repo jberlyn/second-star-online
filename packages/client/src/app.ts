@@ -390,8 +390,13 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   // Authored quests: a quest's text from an NPC, and the journal.
   const questWin = createQuestWindow(assets, windows, {
     accept: (quest) => send({ t: "questAccept", quest }),
-    turnIn: (quest, choice) =>
-      send({ t: "questTurnIn", quest, ...(choice === null ? {} : { choice }) }),
+    turnIn: (quest, choice, picked) =>
+      send({
+        t: "questTurnIn",
+        quest,
+        ...(choice === null ? {} : { choice }),
+        ...(picked === null ? {} : { picked }),
+      }),
   });
   const journal = createJournal(assets, windows, {
     abandon: (quest) => send({ t: "questGiveUp", quest }),
@@ -1730,6 +1735,13 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         }
         applySnapshot(model, msg);
         closeCasinoOnMapChange(prevMap, msg.map.name, { slots, blackjack, checkers });
+        // A new map (a quest's journey) leaves the NPC behind: its window and its quest close.
+        if (prevMap !== undefined && prevMap !== msg.map.name) {
+          questWin.window.close();
+          if (bio.window.isOpen) {
+            bio.window.close();
+          }
+        }
         // A map change closes an open vault or container (the server closed it too).
         if (model.storageOpen) {
           shop.close();
@@ -2292,6 +2304,8 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     blackjack.close();
     checkers.reset();
     bio.window.close();
+    questWin.window.close();
+    journal.window.close();
     // A new session (perhaps another account) starts the Control Panel afresh.
     controlPanel.reset();
     settingsPanel.discard();

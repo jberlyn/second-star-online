@@ -15,7 +15,7 @@ import { content } from "../../content/store.ts";
 import { skillDisplay, skillValue } from "../core/fighter.ts";
 import { lingoEq, type Rng } from "../core/lingo.ts";
 import { classListWords } from "../core/requirements.ts";
-import { type Bag, invAdd, itemLabel } from "../inventory/inventory.ts";
+import { type Bag, invAdd, isUniqueContainer, itemLabel } from "../inventory/inventory.ts";
 import { factionByKey, sameFaction } from "../social/factions.ts";
 import { addToCounter, type Counters, counterValue, inClasses } from "./events.ts";
 
@@ -30,8 +30,6 @@ export interface ConditionSubject {
   counters: Counters;
   /** The character has finished this quest at least once. */
   questDone(id: string): boolean;
-  /** The character is on this quest now. */
-  questActive(id: string): boolean;
 }
 
 /** The kind of a condition, by the field only it has. */
@@ -68,9 +66,10 @@ export function conditionKind(c: Condition): ConditionKind {
 
 /**
  * Whether `c` holds for `s`. A counter within its bounds; the level or a skill (0 for a skill the
- * world lacks) at least the value; a quest finished; a quest neither finished nor in hand (so two
- * branches that each name the other can never both be taken); a class or one inheriting it; the
- * faction (case ignored).
+ * world lacks) at least the value; a quest finished; a quest not finished (two branches that each
+ * name the other are a choice of one: a quest's not-finished conditions are tested again when it is
+ * turned in, so finishing one shuts the other); a class or one inheriting it; the faction (case
+ * ignored).
  */
 export function conditionMet(c: Condition, s: ConditionSubject): boolean {
   if ("counter" in c) {
@@ -90,7 +89,7 @@ export function conditionMet(c: Condition, s: ConditionSubject): boolean {
     return s.questDone(c.questDone);
   }
   if ("questNotDone" in c) {
-    return !s.questDone(c.questNotDone) && !s.questActive(c.questNotDone);
+    return !s.questDone(c.questNotDone);
   }
   if ("classes" in c) {
     return inClasses(s.classCode, c.classes);
@@ -144,7 +143,7 @@ export function conditionText(c: Condition): string {
     return `Finished ${questTitle(c.questDone)}`;
   }
   if ("questNotDone" in c) {
-    return `Not chosen ${questTitle(c.questNotDone)}`;
+    return `Not finished ${questTitle(c.questNotDone)}`;
   }
   if ("classes" in c) {
     return `Is ${classListWords(c.classes)}`;
@@ -153,7 +152,20 @@ export function conditionText(c: Condition): string {
 }
 
 /** The kind of an effect, by the fields only it has. */
-export type EffectKind = "counter" | "item" | "gold" | "xp" | "skillXp" | "faction" | "warp";
+export type EffectKind =
+  | "counter"
+  | "item"
+  | "gold"
+  | "xp"
+  | "skillXp"
+  | "skillLevels"
+  | "faction"
+  | "warp";
+
+/** `n` of something as players read it: "Ale" for one, "2 x Ale" for more. */
+export function countedText(n: number, label: string): string {
+  return n === 1 ? label : `${n} x ${label}`;
+}
 
 export function effectKind(e: Effect): EffectKind {
   if ("counter" in e) {
@@ -168,6 +180,9 @@ export function effectKind(e: Effect): EffectKind {
   if ("warp" in e) {
     return "warp";
   }
+  if ("levels" in e) {
+    return "skillLevels";
+  }
   if ("skill" in e) {
     return "skillXp";
   }
@@ -177,20 +192,22 @@ export function effectKind(e: Effect): EffectKind {
   return "faction";
 }
 
-/** An effect in plain words ("3 Wolf Pelt", "50 gold", "200 XP", "Mining 40 XP"). */
+/** An effect in plain words ("3 x Wolf Pelt", "50 gold", "200 XP", "Mining 40 XP", "Mining +2"). */
 export function effectText(e: Effect): string {
   if ("counter" in e) {
     return `${e.counter} ${e.add > 0 ? "+" : ""}${e.add}`;
   }
   if ("item" in e) {
-    const qty = e.qty ?? 1;
-    return qty === 1 ? itemLabel(e.item) : `${qty} ${itemLabel(e.item)}`;
+    return countedText(e.qty ?? 1, itemLabel(e.item));
   }
   if ("gold" in e) {
     return `${e.gold} gold`;
   }
   if ("warp" in e) {
     return `A journey to ${e.warp}`;
+  }
+  if ("levels" in e) {
+    return `${skillDisplay(e.skill)} +${e.levels} ${e.levels === 1 ? "level" : "levels"}`;
   }
   if ("skill" in e) {
     return `${skillDisplay(e.skill)} ${e.xp} XP`;
@@ -213,6 +230,8 @@ export interface EffectPlan {
   xp: number[];
   /** Skill experience to add: the skill's key as content writes it, and the XP. */
   skillXp: { skill: string; xp: number }[];
+  /** Skill levels to add (up to each skill's cap). */
+  skillLevels: { skill: string; levels: number }[];
   /** The faction to join, by its key as content spells it, or null. */
   faction: string | null;
   /** Where to move the character, the last warp in the list, or null. */
@@ -246,6 +265,7 @@ export function planEffects(
     countersChanged: false,
     xp: [],
     skillXp: [],
+    skillLevels: [],
     faction: null,
     warp: null,
     added: [],
@@ -256,14 +276,23 @@ export function planEffects(
       changed = true;
     } else if ("item" in e) {
       const qty = e.qty ?? 1;
-      if (invAdd(work, e.item, qty, rng, taken).kind === "full") {
-        return { ok: false, reason: "bagFull" };
+      // A container gets an `#id` of its own for each one given, never one shared by a stack: each
+      // opens its own storage. An id this plan already gave out counts as taken.
+      const each = isUniqueContainer(e.item);
+      for (let n = each ? qty : 1; n > 0; n--) {
+        const mine = (name: string) =>
+          taken?.(name) === true || work.bag.some((l) => l !== null && lingoEq(l.item, name));
+        if (invAdd(work, e.item, each ? 1 : qty, rng, mine).kind === "full") {
+          return { ok: false, reason: "bagFull" };
+        }
       }
       plan.added.push({ item: itemLabel(e.item), qty });
     } else if ("gold" in e) {
       work.gold += e.gold;
     } else if ("warp" in e) {
       plan.warp = { map: e.warp, x: e.x, y: e.y };
+    } else if ("levels" in e) {
+      plan.skillLevels.push({ skill: e.skill, levels: e.levels });
     } else if ("skill" in e) {
       plan.skillXp.push({ skill: e.skill, xp: e.xp });
     } else if ("xp" in e) {

@@ -437,6 +437,7 @@ import { bodyOf, type MonsterSlot } from "./systems/monsters/slots.ts";
 import { noteShown, pressStep, scheduleStep, setHeld } from "./systems/movement/movement.ts";
 import { classOpenIntent, classPromoteIntent } from "./systems/progression/class-window.ts";
 import {
+  bioRefresh,
   journalOut,
   npcOpened,
   type QuestDeps,
@@ -2763,6 +2764,7 @@ export function createGame(deps: GameDeps): Game {
 
   const save = (p: Player) => {
     normaliseSpellbook(p);
+    p.progressSaveDue = false;
     if (p.questsDirty) {
       p.questsDirty = false;
       saveQuestLog(db, p.id, p.quests);
@@ -4250,9 +4252,11 @@ export function createGame(deps: GameDeps): Game {
           if (msg.t !== "use" && msg.t !== "action") {
             deliver(recipeWindowRefresh(p));
           }
-          // Everyone whose inventory changed (a crystal or gold give changes two) gets `inv` now.
+          // Everyone whose inventory changed (a crystal or gold give changes two) gets `inv` now,
+          // the actor too when an offering's warp took them off the map.
           const changed: Player[] = [];
-          for (const o of room.players) {
+          const touched = room.players.includes(p) ? room.players : [...room.players, p];
+          for (const o of touched) {
             deliver(flushInventory(world, o));
             if (o.invSaveDue) {
               o.invSaveDue = false;
@@ -4273,7 +4277,12 @@ export function createGame(deps: GameDeps): Game {
           }
           // A dropped Pig leaves the bag and takes a monster slot: one transaction. The inner
           // transaction in `persistItems` nests as a savepoint.
+          // An offering's XP, skill, faction or warp is saved with the bag it took the item from.
           db.transaction(() => {
+            if (p.progressSaveDue) {
+              p.progressSaveDue = false;
+              save(p);
+            }
             persistItems(changed);
             if (room.map.slots.some((s) => s.dirty)) {
               saveMapSlots(room.map);
@@ -4368,7 +4377,14 @@ export function createGame(deps: GameDeps): Game {
           persistItems([]);
           return;
         case "questTurnIn": {
-          const out = questTurnIn(world, p, msg.quest, msg.choice ?? null, questDeps());
+          const out = questTurnIn(
+            world,
+            p,
+            msg.quest,
+            msg.choice ?? null,
+            questDeps(),
+            msg.picked ?? null,
+          );
           deliver(out);
           // The record, the bag it took from and gave to, and the XP: one transaction.
           db.transaction(() => {
@@ -4566,6 +4582,7 @@ export function createGame(deps: GameDeps): Game {
       if (!restoring) {
         for (const o of world.players.values()) {
           contentWorld.tell(reconcileQuests(world, o));
+          contentWorld.tell(bioRefresh(world, o, nowMs()));
         }
       }
       // Setting defaults drawn from content (the Assassin prizes) follow it.

@@ -39,7 +39,7 @@ const VIEW: QuestView = {
     { text: "Speak to Kanta", have: 0, need: 1 },
   ],
   rewards: ["50 gold"],
-  choose: ["Apple", "2 Ale"],
+  choose: ["Apple", "2 x Ale"],
   repeat: "once",
 };
 

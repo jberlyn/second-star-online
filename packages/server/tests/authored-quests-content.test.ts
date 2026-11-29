@@ -103,34 +103,34 @@ const messages = (d: ContentData) =>
   authoredQuestProblems(d).map((p) => `${p.where}: ${p.message}`);
 
 describe("drafting a quest", () => {
-  test("a new objective gets the next free id; an objective's id stays", async () => {
-    expect(
-      withObjectiveIds({
-        id: "q",
-        objectives: [
-          { id: "", kill: "Slime", count: 1 },
-          { id: "o1", kill: "Orc", count: 1 },
-          { kill: "Wolf", count: 1 },
-        ],
-      }),
-    ).toEqual({
+  test("a new objective gets a fresh random id, never a removed one's; an objective's id stays", async () => {
+    const out = withObjectiveIds({
       id: "q",
       objectives: [
-        { id: "o2", kill: "Slime", count: 1 },
+        { id: "", kill: "Slime", count: 1 },
         { id: "o1", kill: "Orc", count: 1 },
-        { id: "o3", kill: "Wolf", count: 1 },
+        { kill: "Wolf", count: 1 },
       ],
-    });
+    }) as AuthoredQuest;
+    const ids = out.objectives.map((o) => o.id);
+    expect(ids[1]).toBe("o1");
+    expect(ids[0]).toMatch(/^o-[0-9a-f]{10}$/);
+    expect(ids[2]).toMatch(/^o-[0-9a-f]{10}$/);
+    expect(new Set(ids).size).toBe(3);
+    // Sol's case: objective o1 (done by a character) is removed and a new one added in the same
+    // edit. The new one is not o1, so it does not inherit o1's count.
     const actor = await admin();
+    expect(draftQuest(actor, { ...SLIME_CULL, requires: [] }, SLIME_CULL.id).ok).toBe(true);
     const r = draftQuest(
       actor,
-      { ...SLIME_CULL, requires: [], objectives: [{ id: "", kill: "Slime", count: 2 }] },
+      { ...SLIME_CULL, requires: [], objectives: [{ id: "", kill: "Orc", count: 2 }] },
       SLIME_CULL.id,
     );
     expect(r.ok ? "ok" : r.error).toBe("ok");
     const saved = service.draft().find((d) => d.dataset === "authoredQuests")
       ?.data as AuthoredQuest;
-    expect(saved.objectives).toEqual([{ id: "o1", kill: "Slime", count: 2 }]);
+    expect(saved.objectives).toEqual([{ id: expect.stringMatching(/^o-/), kill: "Orc", count: 2 }]);
+    expect(SLIME_CULL.objectives.map((o) => o.id)).not.toContain(saved.objectives[0]?.id);
   });
 
   test("a quest's id is lower-case words with dashes, and fixed once saved", async () => {
@@ -154,7 +154,9 @@ describe("drafting a quest", () => {
     );
     expect(
       rowDetailOf(service, { dataset: "authoredQuests", part: "quests", key: "mage-path" })?.note,
-    ).toBe("Quests that depend on this one: The Warrior's Way (warrior-path) needs it not chosen.");
+    ).toBe(
+      "Quests that depend on this one: The Warrior's Way (warrior-path) needs it not finished.",
+    );
   });
 });
 
@@ -178,7 +180,7 @@ describe("the publish checks", () => {
       "authoredQuests/quests/slime-gel: names the faction pirates, which is not a faction: pick one from the Community page's Factions tab",
       "authoredQuests/quests/slime-gel: names the counter Moons, which is not a counter: add it on the World Events page's Counters tab or pick one there",
       "authoredQuests/quests/slime-gel: names the faction ninjas, which is not a faction: pick one from the Community page's Factions tab",
-      "authoredQuests/quests/slime-gel: gives Slash XP, but Slash levels by chance, so XP does nothing: make it an XP skill on the Skills & Classes page, or give something else",
+      "authoredQuests/quests/slime-gel: gives Slash XP, but Slash levels by chance, so XP does nothing: give skill levels instead, or make it an XP skill on the Skills & Classes page",
     ]);
   });
 
@@ -216,7 +218,7 @@ describe("the publish checks", () => {
     }
   });
 
-  test("a loop of prerequisites, and a quest needing X finished and X not chosen, are errors", () => {
+  test("a loop of prerequisites, and a quest needing X finished and X not finished, are errors", () => {
     const a = { ...SLIME_CULL, id: "a", requires: [{ questDone: "b" }] };
     const b = { ...SLIME_CULL, id: "b", requires: [{ questDone: "a" }] };
     const c = {
@@ -226,10 +228,52 @@ describe("the publish checks", () => {
     };
     expect(messages(withQuests([SLIME_CULL, a, b, c]))).toEqual([
       "authoredQuests/quests/a: needs itself finished first, round the loop a → b → a: no character can ever start it",
-      "authoredQuests/quests/c: needs slime-cull finished and slime-cull not chosen: no character can ever be offered it",
+      "authoredQuests/quests/c: needs slime-cull finished and slime-cull not finished: no character can ever be offered it",
     ]);
     // The fixture's exclusive branches are fine: each shuts the other.
     expect(messages(withQuestChain(service.publishedContent()))).toEqual([]);
+  });
+
+  test("a quest no one can reach is refused: an unclickable NPC, two factions, an impossible gather or counter range", () => {
+    const d = withQuests([
+      {
+        ...SLIME_CULL,
+        giver: "Web",
+        requires: [
+          { faction: "mage" },
+          { faction: "warrior" },
+          { counter: "Fire", atLeast: 60, atMost: 40 },
+          { counter: "Fire", atLeast: 500 },
+        ],
+        objectives: [
+          { id: "a", gather: "Slash", count: 1 },
+          { id: "b", gather: "Mining", count: 1, tile: "S3" },
+          { id: "c", speak: "Pig" },
+        ],
+      },
+    ]);
+    const said = messages(d);
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: is given by Web, whom no player can click to open its window: pick another NPC",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: is spoken to Pig, whom no player can click to open its window: pick another NPC",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: needs membership of mage and warrior at once, and a character is in one faction: no character can ever be offered it",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: needs Fire between 60 and 40, which it can never be (it stays between 0 and 100)",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: needs Fire between 500 and anything, which it can never be (it stays between 0 and 100)",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: asks to gather with Slash, which no gathering spot trains: it can never be met",
+    );
+    expect(said).toContain(
+      "authoredQuests/quests/slime-cull: asks to gather with Mining on tile S3, where no Mining spot is: it can never be met",
+    );
   });
 
   test("a warp to a map the world does not have refuses the publish", async () => {
@@ -306,6 +350,12 @@ describe("offerings on the shared vocabulary", () => {
     ]);
     expect(a.char.bag[0]).toEqual({ item: "Ale", qty: 1 });
     expect(a.char.vitals.exp).toBe(exp + 7);
+    // Saved with the bag it took the apple from, not left for the next periodic save (Sol's and
+    // Neon's review).
+    expect(
+      (db.query("SELECT exp FROM characters WHERE id = ?").get(ann.characterId) as { exp: number })
+        .exp,
+    ).toBe(exp + 7);
     // A full bag (the apple's line stays, as a stack of 2): nothing happens and the apple stays.
     a.char.bag[0] = { item: "Apple", qty: 2 };
     for (let i = 1; i < 15; i++) {

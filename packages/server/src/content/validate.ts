@@ -1807,6 +1807,17 @@ export function vocabularyProblems(
   for (const c of conds ?? []) {
     if ("counter" in c) {
       counter(c.counter);
+      // A range no value of the counter can ever be in.
+      const row = data.events.counters.find(
+        (k) => k.name.toLowerCase() === c.counter.toLowerCase(),
+      );
+      const lo = c.atLeast ?? Number.NEGATIVE_INFINITY;
+      const hi = c.atMost ?? Number.POSITIVE_INFINITY;
+      if (lo > hi || (row && (lo > row.max || hi < row.min))) {
+        say(
+          `needs ${c.counter} between ${c.atLeast ?? "anything"} and ${c.atMost ?? "anything"}, which it can never be${row ? ` (it stays between ${row.min} and ${row.max})` : ""}`,
+        );
+      }
     } else if ("classes" in c) {
       const unknown = c.classes.filter((k) => !codes.has(k));
       if (unknown.length > 0) {
@@ -1828,12 +1839,12 @@ export function vocabularyProblems(
       counter(e.counter);
     } else if ("faction" in e) {
       faction(e.faction);
-    } else if ("skill" in e) {
+    } else if ("skill" in e && "xp" in e) {
       // Skill XP moves only a skill that levels by XP; a missing skill is a reference's to name.
       const row = data.classes.skills.find((k) => skillNorm(k.skill) === skillNorm(e.skill));
       if (row && row.progression?.model !== "xp") {
         say(
-          `gives ${e.skill} XP, but ${e.skill} levels by chance, so XP does nothing: make it an XP skill on the Skills & Classes page, or give something else`,
+          `gives ${e.skill} XP, but ${e.skill} levels by chance, so XP does nothing: give skill levels instead, or make it an XP skill on the Skills & Classes page`,
         );
       }
     }
@@ -1845,7 +1856,7 @@ export function vocabularyProblems(
  * Authored quests: everything each names must be the world's (classes, factions, counters and
  * quests here; NPCs, monsters, items and skills as references), the quest-only drops must be for an
  * item it collects, and the prerequisites must leave a way in: a loop of quests each needing the
- * next finished, or a quest needing a quest both finished and not chosen, is an error.
+ * next finished, or a quest needing a quest both finished and not finished, is an error.
  */
 export function authoredQuestProblems(data: ContentData): ContentProblem[] {
   const out: ContentProblem[] = [];
@@ -1866,9 +1877,69 @@ export function authoredQuestProblems(data: ContentData): ContentProblem[] {
         true,
       ),
     );
+    out.push(...questReachProblems(data, where, q));
   }
   for (const p of questGraphProblems(quests)) {
     out.push({ where: `authoredQuests/quests/${p.quest}`, message: p.message });
+  }
+  return out;
+}
+
+/**
+ * What makes one quest impossible beyond its references: an NPC it needs no click can reach (a
+ * species that is never clickable or only names itself), two faction memberships at once, or a
+ * gather objective no gathering spot can count (a skill no node trains and that is not fishing, or a
+ * tile no node of that skill sits on).
+ */
+function questReachProblems(
+  data: ContentData,
+  where: string,
+  q: ContentData["authoredQuests"]["quests"][number],
+): ContentProblem[] {
+  const out: ContentProblem[] = [];
+  const say = (message: string) => out.push({ where, message });
+  const monsters = compileDefinitions(data).monsters.monsters;
+  const unreachable = (name: string) => {
+    const sp = monsters.find((m) => lingoEq(m.name, name.trim()));
+    return (
+      sp?.flags?.unclickable === true ||
+      data.monsters.rules.namesSelf.some((r) => ruleMatches(name.trim(), r))
+    );
+  };
+  const npcs: [string, string][] = [
+    ["given by", q.giver],
+    ["turned in to", q.turnIn ?? q.giver],
+    ...q.objectives.flatMap((o): [string, string][] =>
+      "speak" in o ? [["spoken to", o.speak]] : [],
+    ),
+  ];
+  for (const [how, name] of npcs) {
+    if (unreachable(name)) {
+      say(`is ${how} ${name}, whom no player can click to open its window: pick another NPC`);
+    }
+  }
+  const factions = new Set(
+    (q.requires ?? []).flatMap((c) => ("faction" in c ? [c.faction.trim().toLowerCase()] : [])),
+  );
+  if (factions.size > 1) {
+    say(
+      `needs membership of ${[...factions].join(" and ")} at once, and a character is in one faction: no character can ever be offered it`,
+    );
+  }
+  const fishing = data.bindings.skills.fishing;
+  for (const o of q.objectives) {
+    if (!("gather" in o)) {
+      continue;
+    }
+    const nodes = data.gather.harvest.filter((n) => skillNorm(n.skill) === skillNorm(o.gather));
+    const fishes = fishing !== undefined && skillNorm(fishing) === skillNorm(o.gather);
+    if (nodes.length === 0 && !fishes) {
+      say(`asks to gather with ${o.gather}, which no gathering spot trains: it can never be met`);
+    } else if (o.tile !== undefined && !fishes && !nodes.some((n) => n.tile === o.tile)) {
+      say(
+        `asks to gather with ${o.gather} on tile ${o.tile}, where no ${o.gather} spot is: it can never be met`,
+      );
+    }
   }
   return out;
 }

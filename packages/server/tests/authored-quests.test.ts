@@ -11,8 +11,11 @@ import { classicData } from "@secondstaronline/data/classic";
 import {
   buildContentStore,
   type ContentData,
+  DEFAULT_DEATH_DROPS,
   installContent,
+  NOTHING,
   newQuestLog,
+  rollDeathDrop,
   type ServerMsg,
   startingCharacter,
 } from "@secondstaronline/shared";
@@ -21,11 +24,20 @@ import { insertCharacter } from "../src/persistence/characters.ts";
 import { openDatabase } from "../src/persistence/database.ts";
 import { migrate } from "../src/persistence/migrations.ts";
 import { loadQuestLog, saveQuestLog } from "../src/persistence/quests.ts";
-import { offerTrade } from "../src/systems/economy/trade.ts";
-import { dropIntent, giveIntent, type ItemCtx } from "../src/systems/inventory/items.ts";
+import { npcSell, type ShopLedger } from "../src/systems/economy/shop.ts";
+import { acceptTrade, offerTrade } from "../src/systems/economy/trade.ts";
+import {
+  crystalsIntent,
+  dropIntent,
+  giveIntent,
+  type ItemCtx,
+} from "../src/systems/inventory/items.ts";
 import { clickNpc, closeBio } from "../src/systems/monsters/npc.ts";
 import { placeMonster } from "../src/systems/monsters/spawn.ts";
 import {
+  bioRefresh,
+  journalOut,
+  journalTick,
   npcOpened,
   type QuestDeps,
   questAbandon,
@@ -122,7 +134,7 @@ describe("the Bio window and accepting", () => {
           { text: "Speak to Kanta", have: 0, need: 1 },
         ],
         rewards: ["50 gold", "20 XP"],
-        choose: ["Apple", "2 Ale"],
+        choose: ["Apple", "2 x Ale"],
       },
     });
     // Missie gives Sticky Samples only after Slime Cull: not listed, and refused with its line.
@@ -208,11 +220,11 @@ describe("turning in", () => {
     ]);
     const gold = s.ann.char.gold;
     const exp = s.ann.char.vitals.exp;
-    const out = questTurnIn(s.world, s.ann, "slime-cull", 1, s.deps());
+    const out = questTurnIn(s.world, s.ann, "slime-cull", 1, s.deps(), "2 x Ale");
     expect(chat(out)).toEqual([
       "Quest complete: Slime Cull.",
       "You receive 50 gold.",
-      "You receive 2 Ale.",
+      "You receive 2 x Ale.",
       "You gain 20 experience.",
     ]);
     expect(out[0]?.msg).toMatchObject({ t: "questText", state: "done", text: SLIME_CULL.done });
@@ -245,7 +257,7 @@ describe("turning in", () => {
     // Room made: it goes through, taking the two gels and giving the sword and the Mining XP.
     give(s.ann, 1, "Slime Gel", 2);
     const out = questTurnIn(s.world, s.ann, "slime-gel", null, s.deps());
-    expect(chat(out)).toContain("Taken from your bag: 2 Slime Gel.");
+    expect(chat(out)).toContain("Taken from your bag: 2 x Slime Gel.");
     expect(chat(out)).toContain("You receive Long Sword.");
     expect(s.ann.char.bag[0]).toEqual({ item: "Long Sword", qty: 1 });
     expect(s.ann.char.skillXp?.[35]).toBeGreaterThan(0);
@@ -262,17 +274,24 @@ describe("turning in", () => {
       "Quest accepted: The Mage's Way.",
       "The Mage's Way: every objective is done. Return to turn it in.",
     ]);
-    // On the mage's way: the warrior's way is shut already.
-    expect(chat(questAccept(s.world, s.ann, "warrior-path", s.deps()))).toEqual([
-      "You have chosen the mage's way.",
-    ]);
+    // Both may be in hand at once (only finishing counts as chosen)...
+    expect(chat(questAccept(s.world, s.ann, "warrior-path", s.deps()))[0]).toBe(
+      "Quest accepted: The Warrior's Way.",
+    );
     const fire = s.world.counters.Fire ?? 25;
     const out = questTurnIn(s.world, s.ann, "mage-path", null, s.deps());
     expect(chat(out)[0]).toBe("Quest complete: The Mage's Way.");
     expect(s.ann.char.faction.key).toBe("mage");
     expect(s.world.counters.Fire).toBe(fire + 1);
     expect(s.world.countersDirty).toBe(true);
+    // ...but once one is finished the other is shut: its turn-in checks again, and so does a new
+    // accept.
     s.open(s.ann, 3);
+    expect(chat(questTurnIn(s.world, s.ann, "warrior-path", null, s.deps()))).toEqual([
+      "You have chosen the mage's way.",
+    ]);
+    expect(s.ann.char.faction.key).toBe("mage");
+    questAbandon(s.world, s.ann, "warrior-path");
     expect(chat(questAccept(s.world, s.ann, "warrior-path", s.deps()))).toEqual([
       "You have chosen the mage's way.",
     ]);
@@ -355,11 +374,199 @@ describe("quest items", () => {
     const out = questAbandon(s.world, s.ann, "slime-gel");
     expect(chat(out)).toEqual([
       "Quest abandoned: Sticky Samples.",
-      "Taken from your bag: 2 Slime Gel.",
+      "Taken from your bag: 2 x Slime Gel.",
     ]);
     expect(s.ann.char.bag[0]).toBeNull();
     expect(s.ann.char.bag[1]).toEqual({ item: "Apple", qty: 1 });
     expect(s.ann.quests.active).toEqual([]);
+  });
+});
+
+describe("review fixes (Sol and Neon)", () => {
+  test("a quest item never leaves by a death drop, a shop sale or the crystal dialog", () => {
+    const s = scene();
+    s.ann.quests.active.push({ quest: "slime-gel", counts: {}, startedAt: T0 });
+    const bag = s.ann.char.bag;
+    bag.fill(null);
+    bag[0] = { item: "Slime Gel", qty: 1 };
+    // Death: everyone drops, and the only line is the quest item: nothing drops.
+    expect(
+      rollDeathDrop(
+        { bag, gold: 0, level: 50, wanted: true, killedByPlayer: true, inVehicle: false },
+        { ...DEFAULT_DEATH_DROPS, who: "everyone", kind: "items" },
+        { random: () => 1 },
+      ),
+    ).toEqual({ kind: "none" });
+    // A shopkeeper that buys it refuses it.
+    const shop: ShopLedger = {
+      npc: "Jim",
+      gold: 1000,
+      dirty: false,
+      lines: [{ line: 1, kind: "BUY", item: "Slime Gel", price: 5, stock: null }],
+    };
+    expect(npcSell(shop, 1, 1, { gold: 0, bag })).toEqual({
+      ok: false,
+      text: "That is a quest item: it stays with you until the quest is done.",
+    });
+    expect(bag[0]).toEqual({ item: "Slime Gel", qty: 1 });
+  });
+
+  test("a quest-bound crystal stays out of the crystal dialog; a trade with an item made a quest item since it was offered does not settle", () => {
+    const d = withQuestChain(classicData);
+    d.items.definitions = [
+      ...(d.items.definitions ?? []),
+      { name: "Blue Crystal", questBound: true },
+    ];
+    installContent(buildContentStore(d));
+    const s = scene();
+    give(s.ann, 1, "Blue Crystal", 3);
+    const ctx: ItemCtx = { world: s.world, rng: s.rng, now: T0 };
+    expect(chat(crystalsIntent(ctx, s.room, s.ann, 1, 1, "drop"))).toEqual([
+      "That is a quest item: it stays with you until the quest is done.",
+    ]);
+    expect(s.ann.char.bag[0]).toEqual({ item: "Blue Crystal", qty: 3 });
+    const bob = player("Bob", s.map, 5, 6);
+    s.join(bob);
+    s.world.trades.set("t1", {
+      id: "t1",
+      a: s.ann.id,
+      b: bob.id,
+      aOffer: { gold: 0, items: [{ slot: 1, item: "Blue Crystal", qty: 1 }] },
+      bOffer: { gold: 0, items: [] },
+      aAccepted: false,
+      bAccepted: true,
+    } as never);
+    s.ann.trade = "t1";
+    bob.trade = "t1";
+    expect(chat(acceptTrade(s.world, s.ann))).toContain(
+      "That is a quest item: it stays with you until the quest is done.",
+    );
+    expect(s.world.trades.has("t1")).toBe(false);
+    expect(s.ann.char.bag[0]).toEqual({ item: "Blue Crystal", qty: 3 });
+    expect(bob.char.bag.every((l) => l === null)).toBe(true);
+  });
+
+  test("an equipped quest item goes when its quest is abandoned", () => {
+    const s = scene();
+    s.ann.quests.active.push({ quest: "slime-gel", counts: {}, startedAt: T0 });
+    s.ann.char.equip.ring = "Slime Gel";
+    expect(chat(questAbandon(s.world, s.ann, "slime-gel"))).toContain(
+      "Taken from your bag: Slime Gel.",
+    );
+    expect(s.ann.char.equip.ring).toBe(NOTHING);
+  });
+
+  test("a quest deleted by a publish takes its orphaned quest items with it", () => {
+    const s = scene();
+    s.ann.quests.active.push({ quest: "slime-gel", counts: {}, startedAt: T0 });
+    give(s.ann, 1, "Slime Gel", 2);
+    give(s.ann, 2, "Apple");
+    installContent(
+      buildContentStore(withQuestChain(classicData, [SLIME_CULL, ...QUEST_CHAIN.slice(2)])),
+    );
+    // The fixture's mage and warrior paths need slime-gel: content without it would not publish,
+    // but the log follows whatever store is installed.
+    const out = chat(reconcileQuests(s.world, s.ann));
+    expect(out).toContain("slime-gel is no longer a quest. It has been taken from your journal.");
+    expect(out).toContain("Taken from your bag: 2 x Slime Gel.");
+    expect(s.ann.char.bag[1]).toEqual({ item: "Apple", qty: 1 });
+  });
+
+  test("the jail holds a prisoner: a turn-in whose reward is a journey is refused there", () => {
+    const s = scene();
+    s.world.jail = { map: "x1000y992", x: 4, y: 4 };
+    s.ann.quests.done.push(
+      { quest: "slime-cull", times: 1, lastAt: T0 },
+      { quest: "slime-gel", times: 1, lastAt: T0 },
+    );
+    s.ann.quests.active.push({ quest: "warrior-path", counts: {}, startedAt: T0 });
+    s.open(s.ann, 3);
+    expect(chat(questTurnIn(s.world, s.ann, "warrior-path", null, s.deps()))).toEqual([
+      "You cannot be sent anywhere from the jail.",
+    ]);
+    expect(s.ann.quests.active.map((a) => a.quest)).toEqual(["warrior-path"]);
+    expect(s.ann.char.faction.key).toBeNull();
+  });
+
+  test("a warp reward ends the Bio window's session; a dead player talks to nobody", () => {
+    const s = scene();
+    s.ann.quests.done.push(
+      { quest: "slime-cull", times: 1, lastAt: T0 },
+      { quest: "slime-gel", times: 1, lastAt: T0 },
+    );
+    s.ann.quests.active.push({ quest: "warrior-path", counts: {}, startedAt: T0 });
+    s.open(s.ann, 3);
+    s.ann.deadLock = 10;
+    expect(chat(questTurnIn(s.world, s.ann, "warrior-path", null, s.deps()))).toEqual([
+      "You are no longer near anyone who takes that quest.",
+    ]);
+    s.ann.deadLock = 0;
+    questTurnIn(s.world, s.ann, "warrior-path", null, s.deps());
+    expect(s.ann.bio).toBeNull();
+  });
+
+  test("a carried container a quest takes must be empty", () => {
+    const box = {
+      ...SLIME_CULL,
+      id: "box",
+      objectives: [{ id: "c", collect: "Crate", count: 1 }],
+      choose: undefined,
+    };
+    installContent(buildContentStore(withQuestChain(classicData, [box])));
+    const s = scene();
+    s.ann.quests.active.push({ quest: "box", counts: {}, startedAt: T0 });
+    give(s.ann, 1, "Crate#7", 1);
+    s.world.containers.set("Crate#7", ["Apple"]);
+    s.open(s.ann, 2);
+    expect(chat(questTurnIn(s.world, s.ann, "box", null, s.deps()))).toEqual([
+      "Empty the Crate first: the quest takes it.",
+    ]);
+    expect(s.ann.char.bag[0]).toEqual({ item: "Crate#7", qty: 1 });
+    s.world.containers.set("Crate#7", []);
+    expect(chat(questTurnIn(s.world, s.ann, "box", null, s.deps()))).toContain(
+      "Quest complete: Slime Cull.",
+    );
+  });
+
+  test("accepting a quest announces only the quests it makes ready", () => {
+    const s = scene();
+    s.ann.quests.done.push({ quest: "slime-cull", times: 1, lastAt: T0 });
+    s.ann.quests.active.push({ quest: "slime-gel", counts: { ore: 1 }, startedAt: T0 });
+    give(s.ann, 1, "Slime Gel", 2);
+    s.open(s.ann, 1);
+    expect(chat(questAccept(s.world, s.ann, "slime-patrol", s.deps()))).toEqual([
+      "Quest accepted: Slime Patrol.",
+    ]);
+  });
+
+  test("the open journal follows the bag and a publish on its own; the Bio list after a publish", () => {
+    const s = scene();
+    s.ann.quests.active.push({ quest: "slime-gel", counts: {}, startedAt: T0 });
+    journalOut(s.world, s.ann, true);
+    expect(journalTick(s.world, s.ann)).toEqual([]);
+    give(s.ann, 1, "Slime Gel", 1);
+    const out = journalTick(s.world, s.ann);
+    expect(out[0]?.msg).toMatchObject({
+      t: "journal",
+      quests: [{ objectives: [{ have: 1, need: 2 }, { have: 0 }] }],
+    });
+    expect(journalTick(s.world, s.ann)).toEqual([]);
+    s.open(s.ann, 2);
+    expect(bioRefresh(s.world, s.ann, T0)[0]?.msg).toMatchObject({
+      t: "npcQuests",
+      npc: "Missie",
+    });
+  });
+
+  test("a turn-in with an item reward at an exchange's turn-in NPC saves XP with the bag (offerings)", () => {
+    const s = scene();
+    s.ann.quests.done.push({ quest: "slime-cull", times: 1, lastAt: T0 });
+    s.ann.quests.active.push({ quest: "slime-gel", counts: { ore: 1 }, startedAt: T0 });
+    give(s.ann, 1, "Slime Gel", 2);
+    s.open(s.ann, 2);
+    questTurnIn(s.world, s.ann, "slime-gel", null, s.deps());
+    // Skill XP is an effect the progress save writes: the handler is told to save it.
+    expect(s.ann.progressSaveDue).toBe(true);
   });
 });
 

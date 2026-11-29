@@ -370,7 +370,7 @@ const QUEST_WORDS: readonly [string, string][] = [
   ["speak", "Speak to"],
   ["gather", "Gather with"],
   ["questDone", "Finished"],
-  ["questNotDone", "Not chosen"],
+  ["questNotDone", "Not finished"],
   ["warp", "Send to"],
 ];
 

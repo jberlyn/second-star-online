@@ -709,6 +709,11 @@ export function crystalsIntent(
   if (busy(p) || !line || !isCrystal(line.item)) {
     return io.out;
   }
+  // A quest item stays in the bag, crystals too.
+  if (isQuestBound(line.item)) {
+    io.tell(p, QUEST_BOUND_TEXT);
+    return io.out;
+  }
   const t = faced(p);
   const ahead = p.stepFrames === 0 ? playerOn(room, p, t.x, t.y) : null;
   const target = mode === "give" ? ahead : null;

@@ -18,6 +18,7 @@ import {
   isQuestBound,
   lingoEq,
   PRIVACY_TEXT,
+  QUEST_BOUND_TEXT,
   type TradeOfferMsg,
   type TradeView,
 } from "@secondstaronline/shared";
@@ -329,6 +330,10 @@ export function acceptTrade(world: World, p: Player): Outgoing[] {
   }
   if (isA ? t.aAccepted : t.bAccepted) {
     return [];
+  }
+  // An item a publish made a quest item since it was offered does not change hands.
+  if ([...t.aOffer.items, ...t.bOffer.items].some((l) => isQuestBound(l.item))) {
+    return [...cancelTrade(world, p), tell(p, QUEST_BOUND_TEXT)];
   }
   if (isA) {
     t.aAccepted = true;

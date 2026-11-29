@@ -12,9 +12,11 @@ import {
   hasBehaviour,
   invAdd,
   isCabinet,
+  isQuestBound,
   isUniqueContainer,
   lingoEq,
   type NpcFile,
+  QUEST_BOUND_TEXT,
   type Rng,
 } from "@secondstaronline/shared";
 
@@ -257,6 +259,10 @@ export function npcSell(
   const slot = seller.bag.findIndex((l) => l !== null && lingoEq(l.item, old));
   if (slot < 0) {
     return { ok: false, text: SHOP_TEXT.dontHave };
+  }
+  // A quest item is not for sale: a shop would sell it on (authored quests).
+  if (isQuestBound(old)) {
+    return { ok: false, text: QUEST_BOUND_TEXT };
   }
   const container = base !== old;
   if (container && stored(old) > 0) {

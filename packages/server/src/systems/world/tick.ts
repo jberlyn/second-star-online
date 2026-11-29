@@ -87,7 +87,7 @@ import {
   hungerStep,
   regenStep,
 } from "../progression/vitals.ts";
-import { questMarks } from "../quests/quests.ts";
+import { journalTick, questMarks } from "../quests/quests.ts";
 import { lightningOn, scoreKill } from "../social/assassin.ts";
 import { aqsToMap, loyaltyFrame } from "../social/factions.ts";
 import { submitHighScore } from "../social/highscores.ts";
@@ -670,6 +670,7 @@ export function tick(world: World, deps: TickDeps): TickResult {
       if (marks) {
         mine.push(marks);
       }
+      out.push(...journalTick(world, member));
       if (member.lastTooltipHealth !== healthKey) {
         mine.push(health);
         if (healthKey === undefined) {

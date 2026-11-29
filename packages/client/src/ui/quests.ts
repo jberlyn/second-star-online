@@ -165,7 +165,8 @@ function head(q: QuestView): HTMLElement {
 
 export interface QuestWindowActions {
   accept(id: string): void;
-  turnIn(id: string, choice: number | null): void;
+  /** `picked` is the chosen reward's words as shown, so a changed list is refused. */
+  turnIn(id: string, choice: number | null, picked: string | null): void;
 }
 
 export interface QuestWindow {
@@ -246,7 +247,12 @@ export function createQuestWindow(
       const turnIn = button(
         "quest-turn-in",
         "Turn in",
-        () => act.turnIn(v.quest.id, v.quest.choose.length > 0 ? choice : null),
+        () =>
+          act.turnIn(
+            v.quest.id,
+            v.quest.choose.length > 0 ? choice : null,
+            choice === null ? null : (v.quest.choose[choice] ?? null),
+          ),
         v.quest.choose.length > 0 && choice === null,
       );
       if (v.quest.choose.length > 0 && v.state !== "done") {

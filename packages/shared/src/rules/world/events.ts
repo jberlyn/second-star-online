@@ -126,7 +126,6 @@ const NOBODY: OfferingWho = {
   skills: [],
   faction: null,
   questDone: () => false,
-  questActive: () => false,
 };
 
 /**

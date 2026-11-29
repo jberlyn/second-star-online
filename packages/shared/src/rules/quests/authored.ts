@@ -18,7 +18,7 @@
 import type { AuthoredQuest, QuestObjective } from "@secondstaronline/data";
 
 import { content, onContent } from "../../content/store.ts";
-import { skillDisplay } from "../core/fighter.ts";
+import { type Equipment, NOTHING, skillDisplay } from "../core/fighter.ts";
 import { lingoEq } from "../core/lingo.ts";
 import { type Bag, displayName, itemLabel, monsterLabel } from "../inventory/inventory.ts";
 import {
@@ -69,10 +69,9 @@ export function questRecord(log: QuestLog, id: string): QuestRecord | undefined 
 }
 
 /** What the conditions read of a log: finished, and in hand. */
-export function logSubject(log: QuestLog): Pick<ConditionSubject, "questDone" | "questActive"> {
+export function logSubject(log: QuestLog): Pick<ConditionSubject, "questDone"> {
   return {
     questDone: (id) => questRecord(log, id) !== undefined,
-    questActive: (id) => activeQuest(log, id) !== undefined,
   };
 }
 
@@ -146,15 +145,30 @@ function sameItem(stored: string, item: string): boolean {
   return lingoEq(base, item.trim()) || lingoEq(itemLabel(base), item.trim());
 }
 
-/** An objective's progress for a character on its quest, never above what it needs. */
-export function objectiveHave(o: QuestObjective, a: ActiveQuest, bag: Bag): number {
-  const raw = "collect" in o ? bagCount(bag, o.collect) : (a.counts[o.id] ?? 0);
-  return Math.min(raw, objectiveTarget(o));
+/**
+ * Each objective's progress for a character on its quest, in order, never above what it needs. The
+ * collect objectives share the bag as the turn-in takes from it: an objective that takes its items
+ * leaves the rest of the stack to the next one naming the same item, so two that each want three
+ * pelts show 3/3 and 0/3 with three held, never ready with too few.
+ */
+export function objectivesHave(q: AuthoredQuest, a: ActiveQuest, bag: Bag): number[] {
+  const left = new Map<string, number>();
+  return q.objectives.map((o) => {
+    if (!("collect" in o)) {
+      return Math.min(a.counts[o.id] ?? 0, objectiveTarget(o));
+    }
+    const key = o.collect.trim().toLowerCase();
+    const held = left.get(key) ?? bagCount(bag, o.collect);
+    const have = Math.min(held, o.count);
+    left.set(key, o.keepsItems === true ? held : held - have);
+    return have;
+  });
 }
 
 /** Whether every objective is met (a quest with none always is). */
 export function objectivesMet(q: AuthoredQuest, a: ActiveQuest, bag: Bag): boolean {
-  return q.objectives.every((o) => objectiveHave(o, a, bag) >= objectiveTarget(o));
+  const have = objectivesHave(q, a, bag);
+  return q.objectives.every((o, i) => (have[i] ?? 0) >= objectiveTarget(o));
 }
 
 /** An objective in plain words ("Kill Wolf", "Bring Wolf Pelt", "Speak to Mira", "Mining"). */
@@ -320,6 +334,51 @@ export function abandonedItems(log: QuestLog, id: string): string[] {
   return names(id).filter((n) => isQuestBound(n) && !others.has(n.toLowerCase()));
 }
 
+/** Takes every worn copy of `item` off (the slot left empty), returning how many went. */
+export function takeAllWorn(equip: Equipment, item: string): number {
+  let n = 0;
+  for (const slot of Object.keys(equip) as (keyof Equipment)[]) {
+    if (equip[slot] !== NOTHING && sameItem(equip[slot], item)) {
+      equip[slot] = NOTHING;
+      n += 1;
+    }
+  }
+  return n;
+}
+
+/**
+ * The quest-bound items a character holds (bag or worn) that no quest the world has names any more,
+ * as a collected item or a reward: the leftovers of a deleted quest, which nothing could ever take
+ * back or let them be dropped. Removed with the quest's cancellation.
+ */
+export function orphanedBoundItems(bag: Bag, equip: Equipment): string[] {
+  const named = new Set<string>();
+  for (const q of content().authoredQuests.quests) {
+    for (const o of q.objectives) {
+      if ("collect" in o) {
+        named.add(o.collect.trim().toLowerCase());
+      }
+    }
+    for (const e of [...(q.rewards ?? []), ...(q.choose ?? [])]) {
+      if ("item" in e) {
+        named.add(e.item.trim().toLowerCase());
+      }
+    }
+  }
+  const held = [
+    ...bag.flatMap((l) => (l ? [l.item] : [])),
+    ...Object.values(equip).filter((v) => v !== NOTHING),
+  ];
+  const out = new Set<string>();
+  for (const item of held) {
+    const base = displayName(item).trim();
+    if (isQuestBound(item) && !named.has(base.toLowerCase())) {
+      out.add(base);
+    }
+  }
+  return [...out];
+}
+
 /** Takes every copy of `item` from the bag, returning how many went. */
 export function takeAll(bag: Bag, item: string): number {
   let n = 0;
@@ -461,6 +520,7 @@ export function turnInRefusal(
   a: ActiveQuest,
   bag: Bag,
   choice: number | null,
+  picked: string | null = null,
 ): string | null {
   if (!objectivesMet(q, a, bag)) {
     return QUEST_TEXT.notReady;
@@ -471,6 +531,10 @@ export function turnInRefusal(
   }
   if (options === 0 && choice !== null) {
     return QUEST_TEXT.noChoice;
+  }
+  const pick = choice === null ? undefined : q.choose?.[choice];
+  if (pick !== undefined && (picked === null || effectText(pick) !== picked)) {
+    return QUEST_TEXT.rewardsChanged;
   }
   return null;
 }
@@ -490,6 +554,9 @@ export const QUEST_TEXT = {
   cancelled: (name: string) => `${name} is no longer a quest. It has been taken from your journal.`,
   ready: (name: string) => `${name}: every objective is done. Return to turn it in.`,
   notReady: "You have not finished everything yet.",
+  emptyFirst: (item: string) => `Empty the ${item} first: the quest takes it.`,
+  shut: "You have taken another path: this quest can no longer be finished.",
+  rewardsChanged: "The rewards have changed since you looked: pick again.",
   pickOne: "Pick one of the rewards first.",
   noChoice: "This quest has no rewards to pick from.",
   full: (max: number) => `Your journal is full: you can have ${max} quests at a time.`,
@@ -502,6 +569,8 @@ export const QUEST_TEXT = {
   xp: (n: number) => `You gain ${n} experience.`,
   gold: (n: number) => `You receive ${n} gold.`,
   drop: (item: string) => `You find ${item}.`,
+  jailed: "You cannot be sent anywhere from the jail.",
+  dropLost: (item: string) => `Your bag is full: you could not take the ${item}.`,
 } as const;
 
 /** One objective as the client shows it. */
@@ -529,14 +598,15 @@ export interface QuestView {
 
 /** A quest's view for a character (with progress when it is in hand). */
 export function questView(q: AuthoredQuest, a: ActiveQuest | undefined, bag: Bag): QuestView {
+  const have = a ? objectivesHave(q, a, bag) : q.objectives.map(() => 0);
   return {
     id: q.id,
     name: q.name,
     giver: monsterLabel(q.giver),
     turnIn: monsterLabel(turnInNpc(q)),
-    objectives: q.objectives.map((o) => ({
+    objectives: q.objectives.map((o, i) => ({
       text: objectiveText(o),
-      have: a ? objectiveHave(o, a, bag) : 0,
+      have: have[i] ?? 0,
       need: objectiveTarget(o),
     })),
     rewards: (q.rewards ?? []).map(effectText),
@@ -551,7 +621,7 @@ export function questView(q: AuthoredQuest, a: ActiveQuest | undefined, bag: Bag
 
 /**
  * The quest graph's problems, for a publish: each prerequisite cycle, and each quest no character
- * could ever be offered (it needs a quest finished and the same one not chosen, directly or through
+ * could ever be offered (it needs a quest finished and the same one not finished, directly or through
  * the quests it needs).
  */
 export function questGraphProblems(
@@ -618,7 +688,7 @@ export function questGraphProblems(
     if (must.has(q.id)) {
       continue; // the cycle says it
     }
-    // Needs X finished (itself or through the chain) but X not chosen, by itself or along the way.
+    // Needs X finished (itself or through the chain) but X not finished, by itself or along the way.
     const chain = [
       q,
       ...[...must].flatMap((id) => (ids.get(id) ? [ids.get(id) as AuthoredQuest] : [])),
@@ -630,8 +700,24 @@ export function questGraphProblems(
             quest: q.id,
             message:
               holder === q
-                ? `needs ${x} finished and ${x} not chosen: no character can ever be offered it`
-                : `needs ${holder.id}, which needs ${x} finished and not chosen: no character can ever be offered it`,
+                ? `needs ${x} finished and ${x} not finished: no character can ever be offered it`
+                : `needs ${holder.id}, which needs ${x} finished and not finished: no character can ever be offered it`,
+          });
+        }
+      }
+    }
+    // Needs two quests finished that each shut the other (a choice of one): only one can ever be.
+    const reported = new Set<string>();
+    for (const x of must) {
+      const qx = ids.get(x);
+      for (const y of qx ? shuts(qx) : []) {
+        const qy = ids.get(y);
+        const pair = [x, y].sort().join(" and ");
+        if (must.has(y) && qy && shuts(qy).includes(x) && !reported.has(pair)) {
+          reported.add(pair);
+          out.push({
+            quest: q.id,
+            message: `needs both ${pair} finished, and each shuts the other: no character can ever be offered it`,
           });
         }
       }
@@ -640,18 +726,18 @@ export function questGraphProblems(
   return out;
 }
 
-/** The quests whose prerequisites name quest `id`, and how ("finished" or "not chosen"). */
+/** The quests whose prerequisites name quest `id`, and how ("finished" or "not finished"). */
 export function questDependents(
   quests: readonly AuthoredQuest[],
   id: string,
-): { quest: AuthoredQuest; how: "finished" | "notChosen" }[] {
-  const out: { quest: AuthoredQuest; how: "finished" | "notChosen" }[] = [];
+): { quest: AuthoredQuest; how: "finished" | "notFinished" }[] {
+  const out: { quest: AuthoredQuest; how: "finished" | "notFinished" }[] = [];
   for (const q of quests) {
     for (const c of q.requires ?? []) {
       if ("questDone" in c && c.questDone === id) {
         out.push({ quest: q, how: "finished" });
       } else if ("questNotDone" in c && c.questNotDone === id) {
-        out.push({ quest: q, how: "notChosen" });
+        out.push({ quest: q, how: "notFinished" });
       }
     }
   }

@@ -6319,9 +6319,14 @@ function backfilled(def: ItemDefinition, data: ContentData): ItemDefinition {
 
 /**
  * An authored quest row with an id on every objective: a blank one (a new objective from the
- * Quests page) gets the next free `o<n>`, so progress is kept by it from then on. Anything that is
+ * Quests page) gets a fresh random one (`newObjectiveId`), so progress is kept by it from then on. Anything that is
  * not a quest row is returned as it came, for the schema to name.
  */
+/** A new objective id: `o-` and ten random letters and digits. */
+export function newObjectiveId(): string {
+  return `o-${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
+}
+
 export function withObjectiveIds(data: unknown): unknown {
   if (data === null || typeof data !== "object" || Array.isArray(data)) {
     return data;
@@ -6337,7 +6342,8 @@ export function withObjectiveIds(data: unknown): unknown {
         : [],
     ),
   );
-  let n = 1;
+  // A fresh id is random, never the next free number: an objective removed in this edit (or an
+  // earlier one, for a character offline since) must never lend its progress to a new one.
   const objectives = row.objectives.map((o) => {
     if (!o || typeof o !== "object" || Array.isArray(o)) {
       return o;
@@ -6346,11 +6352,12 @@ export function withObjectiveIds(data: unknown): unknown {
     if (typeof id === "string" && id.trim() !== "") {
       return o;
     }
-    while (taken.has(`o${n}`)) {
-      n++;
+    let fresh = newObjectiveId();
+    while (taken.has(fresh)) {
+      fresh = newObjectiveId();
     }
-    taken.add(`o${n}`);
-    return { ...(o as Record<string, unknown>), id: `o${n}` };
+    taken.add(fresh);
+    return { ...(o as Record<string, unknown>), id: fresh };
   });
   return { ...row, objectives };
 }

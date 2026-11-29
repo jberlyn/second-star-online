@@ -329,7 +329,8 @@ describe("Only server systems create items", () => {
       // window; it creates only what that quest's own rewards name.
       questOpen: ["quest:string"],
       questAccept: ["quest:string"],
-      questTurnIn: ["quest:string"],
+      // The picked reward's words as the window showed them, compared with the list as it is now.
+      questTurnIn: ["quest:string", "picked:string"],
       questGiveUp: ["quest:string"],
       guildCreate: ["name:string"],
       bjBid: ["text:string"],

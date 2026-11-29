@@ -24,6 +24,11 @@ export const questTurnInSchema = z.strictObject({
   t: z.literal("questTurnIn"),
   quest: questId,
   choice: z.number().int().min(0).max(7).optional(),
+  /**
+   * The picked reward as the window showed it: a publish that changed the list since is refused
+   * rather than giving another reward than the one picked.
+   */
+  picked: z.string().max(200).optional(),
 });
 
 /** Abandon in the journal: the quest's progress goes, and the quest items only it needs. */

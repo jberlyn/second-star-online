@@ -20,14 +20,17 @@ import {
   checkLevelUp,
   conditionRefusal,
   content,
+  countedText,
   creditGather,
   creditKill,
   creditSpeak,
   creditText,
+  displayName,
   type EffectPlan,
   findSkillIndex,
   firstUnmetCondition,
   invAdd,
+  isJailMap,
   itemLabel,
   type JournalQuestView,
   LEVEL_UP_TEXT,
@@ -38,6 +41,7 @@ import {
   npcMarker,
   npcQuests,
   objectivesMet,
+  orphanedBoundItems,
   planEffects,
   QUEST_TEXT,
   type QuestMarksEvent,
@@ -50,6 +54,7 @@ import {
   type Rng,
   reconcileLog,
   takeAll,
+  takeAllWorn,
   takeFromBag,
   turnInNpc,
   turnInRefusal,
@@ -58,6 +63,7 @@ import {
 
 import { logActivity } from "../admin/activity.ts";
 import type { CasinoDeps } from "../casino/index.ts";
+import { closeBio } from "../monsters/npc.ts";
 import { makeEffects } from "../world/effects.ts";
 import { warp } from "../world/tick.ts";
 import type { Outgoing, Player, Room, World, WorldMap } from "../world/world.ts";
@@ -97,9 +103,11 @@ export function npcQuestList(world: World, p: Player, npc: string, now: number):
   }));
 }
 
-/** The NPC in `p`'s open Bio window, when it is still standing in its slot. */
+/** The NPC in `p`'s open Bio window, when it is still standing in its slot and `p` can talk. */
 function bioNpc(world: World, p: Player): string | null {
-  if (!p.bio) {
+  // Dead (or drawing a new map), nobody is talked to: a window left open through a death counts
+  // for nothing.
+  if (!p.bio || p.deadLock > 0 || p.loading > 0) {
     return null;
   }
   const live = world.rooms.get(p.map.name)?.map.slots[p.bio.slot - 1]?.live;
@@ -114,16 +122,33 @@ export function journalOut(world: World, p: Player, open = false): Outgoing[] {
   if (open) {
     p.journalOpen = true;
   }
-  const quests: JournalQuestView[] = p.quests.active.flatMap((a) => {
-    const q = content().quest(a.quest);
-    return q ? [{ ...questView(q, a, p.char.bag), ready: objectivesMet(q, a, p.char.bag) }] : [];
-  });
+  const quests = journalView(p);
+  p.lastJournal = JSON.stringify([quests, world.questsActiveMax]);
   return [
     {
       to: p.id,
       msg: { t: "journal", quests, max: world.questsActiveMax, ...(open ? { open: true } : {}) },
     },
   ];
+}
+
+function journalView(p: Player): JournalQuestView[] {
+  return p.quests.active.flatMap((a) => {
+    const q = content().quest(a.quest);
+    return q ? [{ ...questView(q, a, p.char.bag), ready: objectivesMet(q, a, p.char.bag) }] : [];
+  });
+}
+
+/**
+ * The open journal once a tick, sent when what it shows changed in a way no quest event said (an
+ * item picked up or used that a quest collects, a publish that changed a target or the cap).
+ */
+export function journalTick(world: World, p: Player): Outgoing[] {
+  if (!p.journalOpen) {
+    return [];
+  }
+  const key = JSON.stringify([journalView(p), world.questsActiveMax]);
+  return key === p.lastJournal ? [] : journalOut(world, p);
 }
 
 /** Ready lines for quests that a change just made ready. */
@@ -249,12 +274,13 @@ export function questAccept(world: World, p: Player, id: string, deps: QuestDeps
   if (p.quests.active.length >= world.questsActiveMax) {
     return [say(p, QUEST_TEXT.full(world.questsActiveMax))];
   }
+  const before = readyNow(p);
   p.quests.active.push({ quest: q.id, counts: {}, startedAt: deps.now });
   p.questsDirty = true;
   logActivity(world, p, "quest", { other: npc, details: { quest: q.id, step: "accepted" } });
   const out: Outgoing[] = [say(p, QUEST_TEXT.accepted(q.name))];
   // A quest whose objectives are already met (none, or items already carried) is ready at once.
-  out.push(...readyLines(p, new Set()));
+  out.push(...readyLines(p, before));
   out.push(textOut(p, npc, q, textFor(q, p, npc)), listOut(world, p, npc, deps.now));
   out.push(...journalOut(world, p));
   return out;
@@ -272,6 +298,7 @@ export function questTurnIn(
   id: string,
   choice: number | null,
   deps: QuestDeps,
+  picked: string | null = null,
 ): Outgoing[] {
   const q = content().quest(id);
   const a = q ? activeQuest(p.quests, q.id) : undefined;
@@ -282,24 +309,54 @@ export function questTurnIn(
   if (!npc || !lingoEq(npc, turnInNpc(q))) {
     return [say(p, QUEST_TEXT.notHere)];
   }
-  const refused = turnInRefusal(q, a, p.char.bag, choice);
+  // A branch shut since it was accepted (its other branch finished meanwhile) cannot be finished:
+  // a quest's not-finished conditions hold at turn-in too. Its other prerequisites were read when
+  // it was accepted, and are not read again.
+  const shut = (q.requires ?? []).find(
+    (c) => "questNotDone" in c && questRecord(p.quests, c.questNotDone) !== undefined,
+  );
+  if (shut) {
+    return [say(p, shut.refusal ?? QUEST_TEXT.shut)];
+  }
+  const refused = turnInRefusal(q, a, p.char.bag, choice, picked);
   if (refused) {
-    return [say(p, refused)];
+    // A pick from an older list shows the quest as it is now.
+    return refused === QUEST_TEXT.rewardsChanged
+      ? [say(p, refused), textOut(p, npc, q, textFor(q, p, npc))]
+      : [say(p, refused)];
+  }
+  const taken = turnInTakes(q);
+  // A carried container a quest collects goes empty or not at all: its storage would be lost.
+  for (const t of taken) {
+    const full = p.char.bag.find(
+      (l) =>
+        l !== null &&
+        l.item.includes("#") &&
+        lingoEq(displayName(l.item).trim(), t.item.trim()) &&
+        (world.containers.get(l.item)?.length ?? 0) > 0,
+    );
+    if (full) {
+      return [say(p, QUEST_TEXT.emptyFirst(itemLabel(full.item)))];
+    }
   }
   const work = p.char.bag.map((l) => (l ? { ...l } : null));
-  const taken = turnInTakes(q);
   for (const t of taken) {
     if (!takeFromBag(work, t.item, t.qty)) {
       return [say(p, QUEST_TEXT.notReady)];
     }
   }
-  const picked = choice === null ? [] : [q.choose?.[choice]].filter((e) => e !== undefined);
-  const effects = [...(q.rewards ?? []), ...picked];
+  const pick = choice === null ? [] : [q.choose?.[choice]].filter((e) => e !== undefined);
+  const effects = [...(q.rewards ?? []), ...pick];
   const r = planEffects(effects, { bag: work, gold: p.char.gold }, world.counters, deps.rng, (n) =>
     world.containers.has(n),
   );
   if (!r.ok) {
     return [say(p, QUEST_TEXT.bagFull)];
+  }
+  // The jail holds its prisoners: a reward that would send one away refuses the turn-in, as an
+  // exit, a portal or a map edge refuses them.
+  if (r.plan.warp && isJailMap(p.map.name, world.jail.map)) {
+    return [say(p, QUEST_TEXT.jailed)];
   }
   const to = r.plan.warp ? deps.loadMap(r.plan.warp.map) : null;
   if (r.plan.warp && !to) {
@@ -320,11 +377,7 @@ export function questTurnIn(
     out.push(
       say(
         p,
-        QUEST_TEXT.itemsGone(
-          taken
-            .map((t) => (t.qty === 1 ? itemLabel(t.item) : `${t.qty} ${itemLabel(t.item)}`))
-            .join(", "),
-        ),
+        QUEST_TEXT.itemsGone(taken.map((t) => countedText(t.qty, itemLabel(t.item))).join(", ")),
       ),
     );
   }
@@ -335,6 +388,8 @@ export function questTurnIn(
   });
   out.push(listOut(world, p, npc, deps.now), ...journalOut(world, p));
   if (r.plan.warp && to) {
+    // The NPC stays behind: its window's session ends.
+    closeBio(p);
     out.push(...warp(world, p, to, r.plan.warp.x, r.plan.warp.y, deps.casino, "quest"));
   }
   return out;
@@ -354,9 +409,14 @@ export function questAbandon(world: World, p: Player, id: string): Outgoing[] {
   p.questsDirty = true;
   const gone: string[] = [];
   for (const item of items) {
-    const n = takeAll(p.char.bag, item);
+    // Worn copies too: a quest item put on never outlives its quest.
+    const worn = takeAllWorn(p.char.equip, item);
+    if (worn > 0) {
+      p.lookDirty = true;
+    }
+    const n = takeAll(p.char.bag, item) + worn;
     if (n > 0) {
-      gone.push(n === 1 ? itemLabel(item) : `${n} ${itemLabel(item)}`);
+      gone.push(countedText(n, itemLabel(item)));
       logActivity(world, p, "quest", { item, qty: -n, details: { quest: id, step: "abandoned" } });
     }
   }
@@ -394,7 +454,7 @@ export function questKill(world: World, p: Player, monster: string, rng: Rng): O
     }
     const r = invAdd(p.char, d.item, 1, rng, (n) => world.containers.has(n));
     if (r.kind === "full") {
-      out.push(say(p, QUEST_TEXT.bagFull));
+      out.push(say(p, QUEST_TEXT.dropLost(itemLabel(d.item))));
       continue;
     }
     p.invDirty = true;
@@ -449,7 +509,27 @@ export function reconcileQuests(world: World, p: Player): Outgoing[] {
     return [];
   }
   p.questsDirty = true;
-  return [...r.cancelled.map((id) => say(p, QUEST_TEXT.cancelled(id))), ...journalOut(world, p)];
+  const out = r.cancelled.map((id) => say(p, QUEST_TEXT.cancelled(id)));
+  // A deleted quest's quest items could never be turned in, abandoned or dropped: they go with it.
+  if (r.cancelled.length > 0) {
+    const gone: string[] = [];
+    for (const item of orphanedBoundItems(p.char.bag, p.char.equip)) {
+      const worn = takeAllWorn(p.char.equip, item);
+      const n = takeAll(p.char.bag, item) + worn;
+      if (worn > 0) {
+        p.lookDirty = true;
+      }
+      if (n > 0) {
+        gone.push(countedText(n, itemLabel(item)));
+        logActivity(world, p, "quest", { item, qty: -n, details: { step: "quest removed" } });
+      }
+    }
+    if (gone.length > 0) {
+      p.invDirty = true;
+      out.push(say(p, QUEST_TEXT.itemsGone(gone.join(", "))));
+    }
+  }
+  return [...out, ...journalOut(world, p)];
 }
 
 /**
@@ -479,4 +559,13 @@ export function questMarks(
   }
   p.lastQuestMarks = key;
   return { e: "questMarks", marks };
+}
+
+/**
+ * After a publish: an open Bio window lists its NPC's quests as the new store has them (`npcQuests`
+ * to the open window), or nothing when no Bio window is open.
+ */
+export function bioRefresh(world: World, p: Player, now: number): Outgoing[] {
+  const npc = bioNpc(world, p);
+  return npc ? [listOut(world, p, npc, now)] : [];
 }

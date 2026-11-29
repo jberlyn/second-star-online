@@ -15,6 +15,7 @@ import {
   findOffering,
   inClasses,
   invDelSlot,
+  isJailMap,
   itemLabel,
   logSubject,
   makeOffering,
@@ -95,6 +96,11 @@ export function offeringDrop(
     const planned = planEffects(r.effects, { bag, gold: p.char.gold }, r.counters, deps.rng, (n) =>
       world.containers.has(n),
     );
+    // The jail holds its prisoners, as an exit does.
+    if (planned.ok && planned.plan.warp && isJailMap(p.map.name, world.jail.map)) {
+      tell(p, QUEST_TEXT.jailed);
+      return out;
+    }
     // A warp needs somewhere to go: a map the world no longer has refuses the offering.
     const to = planned.ok && planned.plan.warp ? deps.loadMap?.(planned.plan.warp.map) : null;
     if (!planned.ok || (planned.ok && planned.plan.warp && !to)) {
@@ -135,6 +141,7 @@ export function offeringDrop(
   }
   if (plan?.warp && warpTo && deps.casino) {
     out.push(...warp(world, p, warpTo, plan.warp.x, plan.warp.y, deps.casino, "offering"));
+    p.progressSaveDue = true;
   }
   return out;
 }

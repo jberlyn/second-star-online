@@ -7,10 +7,13 @@ import {
   advancedLines,
   CHAT_COLOR,
   checkLevelUp,
+  countedText,
   type EffectPlan,
   findSkillIndex,
   LEVEL_UP_TEXT,
+  levelCap,
   QUEST_TEXT,
+  setLevel,
 } from "@secondstaronline/shared";
 
 import { fighterOf } from "../monsters/attack.ts";
@@ -44,12 +47,7 @@ export function makeEffects(world: World, p: Player, plan: EffectPlan): Outgoing
   p.invDirty = true;
   if (plan.added.length > 0) {
     out.push(
-      say(
-        p,
-        QUEST_TEXT.received(
-          plan.added.map((a) => (a.qty === 1 ? a.item : `${a.qty} ${a.item}`)).join(", "),
-        ),
-      ),
+      say(p, QUEST_TEXT.received(plan.added.map((a) => countedText(a.qty, a.item)).join(", "))),
     );
   }
   if (plan.countersChanged) {
@@ -74,11 +72,31 @@ export function makeEffects(world: World, p: Player, plan: EffectPlan): Outgoing
     out.push(...advancedLines(i, gained).map((l) => say(p, l)));
     p.vitalsDirty = true;
   }
+  for (const s of plan.skillLevels) {
+    const i = findSkillIndex(s.skill);
+    if (i === undefined) {
+      continue;
+    }
+    const t = fighterOf(p);
+    const was = p.char.skills[i] ?? 0;
+    const next = Math.min(levelCap(t, i), was + s.levels);
+    if (next > was) {
+      setLevel(t, i, next);
+      out.push(...advancedLines(i, next - was).map((l) => say(p, l)));
+      p.vitalsDirty = true;
+    }
+  }
   if (plan.faction !== null) {
     const line = joinByEffect(world, p, plan.faction);
     if (line) {
       out.push(say(p, line));
     }
+  }
+  if (plan.xp.length > 0 || plan.skillXp.length > 0 || plan.skillLevels.length > 0) {
+    p.progressSaveDue = true;
+  }
+  if (plan.faction !== null) {
+    p.progressSaveDue = true;
   }
   return out;
 }

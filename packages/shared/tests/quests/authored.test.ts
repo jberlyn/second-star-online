@@ -25,10 +25,13 @@ import {
   emptyBag,
   installContent,
   isQuestBound,
+  NO_EQUIPMENT,
   newQuestLog,
   npcMarker,
   npcQuests,
+  objectivesHave,
   objectivesMet,
+  orphanedBoundItems,
   planEffects,
   type QuestLog,
   questDependents,
@@ -37,6 +40,7 @@ import {
   questStanding,
   questView,
   reconcileLog,
+  takeAllWorn,
   takeFromBag,
   turnInRefusal,
   turnInTakes,
@@ -76,7 +80,6 @@ const subject = (log: QuestLog, o: Partial<ConditionSubject> = {}): ConditionSub
   faction: null,
   counters: {},
   questDone: (id) => log.done.some((d) => d.quest === id),
-  questActive: (id) => log.active.some((a) => a.quest === id),
   ...o,
 });
 
@@ -180,12 +183,13 @@ describe("conditions", () => {
     expect(conditionText({ skill: "Mining", atLeast: 30 })).toBe("Mining 30");
   });
 
-  test("not chosen: a quest neither finished nor in hand, so two branches shut each other", () => {
+  test("not finished: a quest in hand still counts as not finished; finishing it shuts the condition", () => {
     withQuests([CULL]);
     const log = newQuestLog();
     expect(conditionMet({ questNotDone: "slime-cull" }, subject(log))).toBe(true);
+    // Sol's review: only finishing counts, as the requirement says (a turn-in checks it again).
     log.active.push({ quest: "slime-cull", counts: {}, startedAt: NOW });
-    expect(conditionMet({ questNotDone: "slime-cull" }, subject(log))).toBe(false);
+    expect(conditionMet({ questNotDone: "slime-cull" }, subject(log))).toBe(true);
     log.active = [];
     log.done.push({ quest: "slime-cull", times: 1, lastAt: NOW });
     expect(conditionMet({ questNotDone: "slime-cull" }, subject(log))).toBe(false);
@@ -258,7 +262,15 @@ describe("turning in", () => {
     a.counts = { slimes: 3, kanta: 1 };
     expect(turnInRefusal(CULL, a, emptyBag(), null)).toBe("Pick one of the rewards first.");
     expect(turnInRefusal(CULL, a, emptyBag(), 2)).toBe("Pick one of the rewards first.");
-    expect(turnInRefusal(CULL, a, emptyBag(), 1)).toBeNull();
+    expect(turnInRefusal(CULL, a, emptyBag(), 1, "2 x Ale")).toBeNull();
+    // The pick is the one the player saw: a list changed since (another reward at that place) is
+    // refused rather than given (Sol's review).
+    expect(turnInRefusal(CULL, a, emptyBag(), 1, "Apple")).toBe(
+      "The rewards have changed since you looked: pick again.",
+    );
+    expect(turnInRefusal(CULL, a, emptyBag(), 1)).toBe(
+      "The rewards have changed since you looked: pick again.",
+    );
     expect(turnInTakes(GEL)).toEqual([{ item: "Slime Gel", qty: 2 }]);
     const kept = quest({
       id: "k",
@@ -305,7 +317,64 @@ describe("turning in", () => {
     expect(ok.plan.countersChanged).toBe(true);
     expect(
       [{ item: "Ale", qty: 2 }, { gold: 5 }, { warp: "x3y7", x: 2, y: 4 }].map(effectText),
-    ).toEqual(["2 Ale", "5 gold", "A journey to x3y7"]);
+    ).toEqual(["2 x Ale", "5 gold", "A journey to x3y7"]);
+  });
+});
+
+describe("review fixes", () => {
+  test("two collect objectives naming one item share the bag as the turn-in takes it", () => {
+    const pelts = quest({
+      id: "pelts",
+      objectives: [
+        { id: "a", collect: "Apple", count: 3 },
+        { id: "b", collect: "Apple", count: 3 },
+        { id: "c", collect: "Apple", count: 1, keepsItems: true },
+      ],
+    });
+    withQuests([pelts]);
+    const a: ActiveQuest = { quest: "pelts", counts: {}, startedAt: NOW };
+    expect(objectivesHave(pelts, a, bagWith(["Apple", 3]))).toEqual([3, 0, 0]);
+    expect(objectivesMet(pelts, a, bagWith(["Apple", 3]))).toBe(false);
+    expect(objectivesHave(pelts, a, bagWith(["Apple", 7]))).toEqual([3, 3, 1]);
+    expect(objectivesMet(pelts, a, bagWith(["Apple", 7]))).toBe(true);
+  });
+
+  test("skill levels are an effect of their own, for any skill", () => {
+    const rng = { random: (n: number) => n };
+    const r = planEffects([{ skill: "Slash", levels: 2 }], { bag: emptyBag(), gold: 0 }, {}, rng);
+    if (!r.ok) {
+      throw new Error("refused");
+    }
+    expect(r.plan.skillLevels).toEqual([{ skill: "Slash", levels: 2 }]);
+    expect(effectText({ skill: "Slash", levels: 2 })).toBe("Slash +2 levels");
+    expect(effectText({ item: "Ale", qty: 2 })).toBe("2 x Ale");
+  });
+
+  test("several containers given at once each get their own id (Neon's review)", () => {
+    let n = 0;
+    const rng = { random: () => ++n };
+    const r = planEffects([{ item: "Crate", qty: 2 }], { bag: emptyBag(), gold: 0 }, {}, rng);
+    if (!r.ok) {
+      throw new Error("refused");
+    }
+    const crates = r.plan.bag.flatMap((l) => (l ? [l] : []));
+    expect(crates).toHaveLength(2);
+    expect(crates.every((l) => l.qty === 1 && l.item.startsWith("Crate#"))).toBe(true);
+    expect(crates[0]?.item).not.toBe(crates[1]?.item);
+  });
+
+  test("a deleted quest's quest items are orphans; an item a quest still names is not", () => {
+    withQuests([GEL]);
+    const equip = { ...NO_EQUIPMENT };
+    expect(orphanedBoundItems(bagWith(["Slime Gel", 2]), equip)).toEqual([]);
+    withQuests([CULL]);
+    expect(orphanedBoundItems(bagWith(["Slime Gel", 2], ["Apple", 1]), equip)).toEqual([
+      "Slime Gel",
+    ]);
+    const worn = { ...NO_EQUIPMENT, ring: "Slime Gel" };
+    expect(orphanedBoundItems(emptyBag(), worn)).toEqual(["Slime Gel"]);
+    expect(takeAllWorn(worn, "slime gel")).toBe(1);
+    expect(worn.ring).toBe(NO_EQUIPMENT.ring);
   });
 });
 
@@ -352,7 +421,7 @@ describe("a log after a publish", () => {
 });
 
 describe("the quest graph", () => {
-  test("a loop of prerequisites and a quest needing X both finished and not chosen are problems", () => {
+  test("a loop of prerequisites, a quest needing X both finished and not finished, and one needing both of two exclusive branches are problems", () => {
     const a = quest({ id: "a", requires: [{ questDone: "c" }] });
     const b = quest({ id: "b", requires: [{ questDone: "a" }] });
     const c = quest({ id: "c", requires: [{ questDone: "b" }] });
@@ -367,12 +436,24 @@ describe("the quest graph", () => {
     expect(questGraphProblems([x, y, bad, branchA, branchB])).toEqual([
       {
         quest: "bad",
-        message: "needs x finished and x not chosen: no character can ever be offered it",
+        message: "needs x finished and x not finished: no character can ever be offered it",
+      },
+    ]);
+    // Neon's case: A needs B and C finished, and B and C each shut the other.
+    const both = quest({
+      id: "both",
+      requires: [{ questDone: "branch-a" }, { questDone: "branch-b" }],
+    });
+    expect(questGraphProblems([branchA, branchB, both])).toEqual([
+      {
+        quest: "both",
+        message:
+          "needs both branch-a and branch-b finished, and each shuts the other: no character can ever be offered it",
       },
     ]);
     expect(questDependents([x, y, bad], "x").map((d) => [d.quest.id, d.how])).toEqual([
       ["y", "finished"],
-      ["bad", "notChosen"],
+      ["bad", "notFinished"],
     ]);
   });
 });

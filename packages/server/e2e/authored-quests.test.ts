@@ -266,10 +266,14 @@ describe("authored quests on a running server", () => {
     await settle();
     expect(chats(ann)).toContain("Pick one of the rewards first.");
     const gold = player("Ann").char.gold;
-    ann.send({ t: "questTurnIn", quest: "slime-cull", choice: 1 });
+    // A pick the window no longer shows is refused (the list changed since it was drawn).
+    ann.send({ t: "questTurnIn", quest: "slime-cull", choice: 1, picked: "Apple" });
+    await settle();
+    expect(chats(ann)).toContain("The rewards have changed since you looked: pick again.");
+    ann.send({ t: "questTurnIn", quest: "slime-cull", choice: 1, picked: "2 x Ale" });
     await settle();
     expect(chats(ann)).toContain("Quest complete: Slime Cull.");
-    expect(chats(ann)).toContain("You receive 2 Ale.");
+    expect(chats(ann)).toContain("You receive 2 x Ale.");
     expect(player("Ann").char.gold).toBe(gold + 50);
     expect(lastText(ann)).toMatchObject({ state: "done", npc: "Missie" });
     // Saved with the bag in one go.

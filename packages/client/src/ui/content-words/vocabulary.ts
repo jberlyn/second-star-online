@@ -11,7 +11,7 @@ const CONDITION_SHAPES = [
   "The character's level",
   "A skill's level",
   "Has finished a quest",
-  "Has not chosen a quest",
+  "Has not finished a quest",
   "Is in a class",
   "Is in a faction",
 ];
@@ -23,6 +23,7 @@ const EFFECT_SHAPES = [
   "Give gold",
   "Give XP",
   "Give skill XP",
+  "Give skill levels",
   "Join a faction",
   "Send somewhere",
 ];
@@ -53,7 +54,7 @@ export function conditionWords(
     },
     [`${at}.[].questNotDone`]: {
       label: "Quest",
-      help: "The quest's ID. The character must neither have finished it nor be on it: two quests that each name the other are a choice of one.",
+      help: "The quest's ID. The character must not have finished it, and is checked again at turn-in: two quests that each name the other are a choice of one.",
     },
     [`${at}.[].classes`]: {
       label: "Classes",
@@ -86,6 +87,10 @@ export function effectWords(
     [`${at}.[].qty`]: { label: "How many", help: "Leave empty for 1." },
     [`${at}.[].gold`]: { label: "Gold" },
     [`${at}.[].xp`]: { label: "XP" },
+    [`${at}.[].levels`]: {
+      label: "Levels",
+      help: "Added to the skill, never past its highest. Works for every skill.",
+    },
     [`${at}.[].skill`]: { label: "Skill", names: "skill" },
     [`${at}.[].faction`]: {
       label: "Faction",

@@ -125,6 +125,15 @@ export const skillXpEffectSchema = z.strictObject({
   xp: z.number().int().min(1).max(1_000_000_000),
 });
 
+/**
+ * `levels` levels in the skill `skill` (a skill's key, case ignored), up to the skill's cap: for a
+ * skill that levels by chance (Classic's) as well as by XP.
+ */
+export const skillLevelsEffectSchema = z.strictObject({
+  skill: z.string().trim().min(1).max(40),
+  levels: z.number().int().min(1).max(100),
+});
+
 /** The character joins the faction `faction` (by key), leaving any other. */
 export const factionEffectSchema = z.strictObject({
   faction: z.string().trim().min(1).max(40),
@@ -144,6 +153,7 @@ export const effectSchema = z.union([
   goldEffectSchema,
   xpEffectSchema,
   skillXpEffectSchema,
+  skillLevelsEffectSchema,
   factionEffectSchema,
   warpEffectSchema,
 ]);

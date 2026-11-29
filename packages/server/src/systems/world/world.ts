@@ -366,6 +366,8 @@ export interface Player {
   lastTooltipHealth?: string;
   /** The quest markers last sent for this map (authored quests), as a key; absent before any. */
   lastQuestMarks?: string;
+  /** The open journal as last sent, as a key; absent before any. */
+  lastJournal?: string;
   id: string;
   accountId: string;
   name: string;
@@ -580,6 +582,11 @@ export interface Player {
   quests: QuestLog;
   questsDirty: boolean;
   journalOpen: boolean;
+  /**
+   * An effect outside the tick (an offering's XP, skill, faction or warp) changed what the
+   * progress save writes: the intent's handler saves it with the bag, in one transaction.
+   */
+  progressSaveDue: boolean;
   /**
    * The container the window is on (`Cauldron#n`, a carried Crate or Cabinet; 1.6 kept it in its
    * last-chest name): the window's OK withdraws from it. `shown` is the list the window was last
@@ -854,6 +861,7 @@ export function sessionCombatState(): Pick<
   | "quests"
   | "questsDirty"
   | "journalOpen"
+  | "progressSaveDue"
   | "container"
   | "placing"
   | "headFlag"
@@ -931,6 +939,7 @@ export function sessionCombatState(): Pick<
     quests: newQuestLog(),
     questsDirty: false,
     journalOpen: false,
+    progressSaveDue: false,
     container: null,
     placing: null,
     headFlag: 0,

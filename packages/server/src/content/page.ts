@@ -799,7 +799,7 @@ export function contentIntent(
 
 /**
  * The note on an authored quest's row: the quests whose prerequisites name it, and how ("need it
- * finished", "need it not chosen"); none when no quest does.
+ * finished", "need it not finished"); none when no quest does.
  */
 function questDependentsNote(
   quests: readonly AuthoredQuest[],
@@ -810,16 +810,16 @@ function questDependentsNote(
     return {};
   }
   const name = (q: AuthoredQuest) => `${q.name} (${q.id})`;
-  const group = (how: "finished" | "notChosen") => {
+  const group = (how: "finished" | "notFinished") => {
     const qs = deps.filter((d) => d.how === how).map((d) => name(d.quest));
     if (qs.length === 0) {
       return null;
     }
     const list = qs.length === 1 ? qs[0] : `${qs.slice(0, -1).join(", ")} and ${qs.at(-1)}`;
     const verb = qs.length === 1 ? "needs" : "need";
-    return `${list} ${verb} it ${how === "finished" ? "finished" : "not chosen"}`;
+    return `${list} ${verb} it ${how === "finished" ? "finished" : "not finished"}`;
   };
-  const parts = [group("finished"), group("notChosen")].filter((x): x is string => x !== null);
+  const parts = [group("finished"), group("notFinished")].filter((x): x is string => x !== null);
   const tail = deps.some((d) => d.how === "finished")
     ? " Changing what it asks never affects characters already on those quests."
     : "";
