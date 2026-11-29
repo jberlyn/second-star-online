@@ -46,12 +46,6 @@ function panelWith(perms: Permission[], changes = { n: 0 }) {
   const shown: string[] = [];
   const actions: ControlPanelActions = {
     returnToGame: () => calls.push("returnToGame"),
-    returnToTitle: () => calls.push("returnToTitle"),
-    openFriends: () => calls.push("openFriends"),
-    openWho: () => calls.push("openWho"),
-    sendIm: () => calls.push("sendIm"),
-    enterRoom: (r) => calls.push(`enterRoom:${r}`),
-    playerSettings: () => calls.push("playerSettings"),
   };
   const page = (id: string, title: string, permission: Permission, group = "Server") => {
     const el = document.createElement("div");
@@ -130,39 +124,13 @@ describe("the Control Panel shell", () => {
     expect(all.controlPanel.page).toBe("logs");
   });
 
-  test("the header's tools call the menu's actions; rooms list Admin Chat only for its holders", () => {
-    const { controlPanel, calls, setPerms } = panelWith(["settings"]);
-    for (const label of ["Friends", "Who's Online", "Send IM", "Player Settings"]) {
-      menuClick(controlPanel.el, "Game", label);
-    }
-    expect(calls).toEqual(["openFriends", "openWho", "sendIm", "playerSettings"]);
-    expect(menuTexts(controlPanel.el, "Chat")).not.toContain("Admin Chat");
-    setPerms(["settings", "adminChat"]);
-    expect(menuTexts(controlPanel.el, "Chat")).toContain("Admin Chat");
-    menuClick(controlPanel.el, "Chat", "Admin Chat");
-    expect(calls.at(-1)).toBe("enterRoom:admin");
-    menuClick(controlPanel.el, "Game", "Return To Title Screen");
-    menuClick(controlPanel.el, "Game", "Return to Game");
-    expect(calls.slice(-2)).toEqual(["returnToTitle", "returnToGame"]);
-  });
-
-  test("IMs received in the Control Panel are counted until Send IM is clicked", () => {
-    const { controlPanel } = panelWith(["settings"]);
-    expect(titles(controlPanel.el)).toEqual(["Game", "Chat"]);
-    controlPanel.noteIm();
-    controlPanel.noteIm();
-    expect(titles(controlPanel.el)).toEqual(["Game (2 new IMs)", "Chat"]);
-    menuClick(controlPanel.el, "Game (2 new IMs)", "Send IM");
-    expect(titles(controlPanel.el)).toEqual(["Game", "Chat"]);
-  });
-
   test("unsaved changes ask before Return to Game, another page or a classic tool", async () => {
     const changes = { n: 2 };
     const { q, calls, controlPanel } = panelWith(
       ["settings", "activityLog", "contentEditor"],
       changes,
     );
-    menuClick(controlPanel.el, "Game", "Return to Game");
+    click(controlPanel.el.querySelector('[data-action="control-panel-return"]'));
     const box = q(".control-panel-confirm-box");
     expect(box?.getAttribute("role")).toBe("alertdialog");
     expect(box?.textContent).toContain(
@@ -503,18 +471,18 @@ describe("switching between the game and the Control Panel", () => {
     admin.app.stop();
   });
 
-  test("the Control Panel uses its own classic menus; Return to Game brings the game back", () => {
+  test("the Control Panel has no game menus and Return to Game restores the game", () => {
     const { root, c, app } = start([...PERMISSIONS]);
     menuClick(root, "Admin", "Control Panel");
     expect(c.sent.at(-1)).toEqual({ t: "controlPanelOpen" });
     c.onMessage({ t: "controlPanel" });
     expect(root.querySelector(".control-panel")?.isConnected).toBe(true);
-    expect(titles(root)).toEqual(["Game", "Chat"]);
+    expect(titles(root)).toEqual([]);
     expect(root.querySelector("canvas")).toBeNull();
     // Opening it again from the server changes nothing.
     c.onMessage({ t: "controlPanel" });
     expect(c.sent.filter((m) => m.t === "settingsOpen")).toHaveLength(1);
-    menuClick(root, "Game", "Return to Game");
+    click(root.querySelector('[data-action="control-panel-return"]'));
     expect(c.sent.at(-1)).toEqual({ t: "editClose" });
     c.onMessage({ t: "editor", editing: false });
     c.onMessage(SNAPSHOT);
@@ -523,17 +491,24 @@ describe("switching between the game and the Control Panel", () => {
     app.stop();
   });
 
-  test("floating windows open over the Control Panel at their own size, and IMs are counted", () => {
+  test("open and incoming game windows appear only after returning to the game", () => {
     const { root, c, app } = start([...PERMISSIONS]);
-    c.onMessage({ t: "controlPanel" });
-    menuClick(root, "Game", "Who's Online");
-    expect(c.sent.at(-1)).toEqual({ t: "whoOpen" });
     c.onMessage({ t: "who", names: ["Ann"] });
-    const who = root.querySelector<HTMLElement>(".window-who");
-    expect(who?.hidden).toBe(false);
-    expect(who?.style.transform).toBe("scale(1)");
+    c.onMessage({ t: "alert", text: "Already open" });
+    expect(root.querySelector<HTMLElement>(".window-who")?.hidden).toBe(false);
+    c.onMessage({ t: "controlPanel" });
     c.onMessage({ t: "im", from: "Ann", text: "hi", away: false });
-    expect(titles(root)).toContain("Game (1 new IM)");
+    c.onMessage({ t: "alert", text: "Game alert" });
+    expect(root.querySelector(".window-layer, .alert-shade")).toBeNull();
+    c.onMessage({ t: "editor", editing: false });
+    expect(root.querySelector(".window-layer, .alert-shade")).toBeNull();
+    c.onMessage(SNAPSHOT);
+    expect(root.querySelector<HTMLElement>(".window-who")?.hidden).toBe(false);
+    expect(root.querySelector(".window-layer")?.textContent).toContain("hi");
+    expect([...root.querySelectorAll(".alert-shade")].map((alert) => alert.textContent)).toEqual([
+      "Already openOK",
+      "Game alertOK",
+    ]);
     app.stop();
   });
 
@@ -574,7 +549,7 @@ describe("switching between the game and the Control Panel", () => {
       field.value = "1m";
       field.dispatchEvent(new Event("input"));
     }
-    menuClick(root, "Game", "Return to Game");
+    click(root.querySelector('[data-action="control-panel-return"]'));
     click(root.querySelector('[data-action="control-panel-confirm-ok"]'));
     return Promise.resolve().then(() => {
       expect(c.sent.at(-1)).toEqual({ t: "editClose" });
@@ -588,7 +563,7 @@ describe("switching between the game and the Control Panel", () => {
     });
   });
 
-  test("a server line shows under the header, since the game's chat log is not on screen", () => {
+  test("a server line stays visible while the game chat log is off screen", () => {
     const { root, c, app } = start([...PERMISSIONS]);
     c.onMessage({ t: "controlPanel" });
     const notice = root.querySelector<HTMLElement>(".control-panel-notice");

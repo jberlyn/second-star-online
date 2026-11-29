@@ -5125,39 +5125,17 @@
     "errors": []
   },
   {
-    "action": "menu-dismiss",
-    "tag": "DIV",
-    "events": ["pointerdown"],
-    "hidden": true,
-    "changed": false,
-    "calls": [],
-    "errors": []
-  },
-  {
-    "action": "menu-focus",
-    "tag": "DIV",
-    "events": ["keydown"],
-    "hidden": false,
-    "changed": false,
-    "calls": [],
-    "errors": []
-  },
-  {
-    "action": "menu-open-game",
+    "action": "control-panel-return",
     "tag": "BUTTON",
-    "events": ["click", "pointerenter"],
     "hidden": false,
-    "changed": true,
-    "calls": [],
-    "errors": []
-  },
-  {
-    "action": "menu-open-chat",
-    "tag": "BUTTON",
-    "events": ["click", "pointerenter"],
-    "hidden": false,
-    "changed": true,
-    "calls": [],
+    "events": ["click"],
+    "changed": false,
+    "calls": [
+      {
+        "action": "returnToGame",
+        "args": []
+      }
+    ],
     "errors": []
   },
   {

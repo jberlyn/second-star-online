@@ -776,8 +776,7 @@ body {
 }
 
 /* The Control Panel (ui/control-panel.ts, ui/control-panel-kit.ts): an SSO dashboard over the whole page, not
-   original art (1.6 had none). Colours follow the Server Settings page. The floating windows'
-   layer stays above it. */
+   original art (1.6 had none). Colours follow the Server Settings page. */
 .control-panel {
   position: fixed;
   inset: 0;
@@ -794,20 +793,6 @@ body {
   user-select: text;
   -webkit-user-select: text;
   touch-action: auto;
-}
-.control-panel-header {
-  position: relative;
-  z-index: 5;
-  flex: none;
-  background: var(--ui-wood-2);
-  border-bottom: 1px solid var(--ui-line-strong);
-}
-.control-panel-brand {
-  display: block;
-  padding: 4px 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
 }
 .control-panel-btn {
   display: inline-flex;
@@ -870,6 +855,9 @@ body {
   padding: 12px 8px;
   background: var(--ui-wood-2);
   border-right: 1px solid var(--ui-line-strong);
+}
+.control-panel-sidebar > .control-panel-btn {
+  margin-bottom: 12px;
 }
 .control-panel-group + .control-panel-group {
   margin-top: 14px;
@@ -2839,14 +2827,10 @@ body {
 :where(.control-panel, .settings) :where(input, select, textarea, button):disabled {
   opacity: 0.55;
 }
-.control-panel-header,
 .control-panel-sidebar,
 .settings-nav,
 .settings-footer {
   background: var(--ui-wood-raised);
-}
-.control-panel-header {
-  border-bottom: 1px solid var(--ui-trim-dark);
 }
 .control-panel-sidebar,
 .settings-nav {
@@ -2855,7 +2839,6 @@ body {
 .settings-footer {
   border-top: 1px solid var(--ui-trim-dark);
 }
-.control-panel-brand,
 .control-panel-heading-title,
 .settings-title {
   color: var(--ui-trim-light);

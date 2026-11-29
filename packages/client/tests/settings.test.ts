@@ -605,7 +605,7 @@ describe("admin messages in the app", () => {
     app.stop();
   });
 
-  test("a kick keeps the game behind its alert and leaves only on OK", async () => {
+  test("a kick closes the Control Panel before showing its alert", async () => {
     window.innerWidth = 1024;
     window.innerHeight = 768;
     const root = document.createElement("div");
@@ -621,17 +621,15 @@ describe("admin messages in the app", () => {
     c.onMessage({ t: "chat", text: "*** You are being kicked.", color: 0 });
     c.onMessage({ t: "kicked", text: "You have been kicked from the game." });
     c.onGone(null);
-    // The connection is gone, but the game (here the open Control Panel) stays until OK.
-    expect(w?.isConnected).toBe(true);
-    const ok = document.querySelector<HTMLButtonElement>('[role="alertdialog"] .alert-ok');
+    expect(w?.isConnected).toBe(false);
+    const ok = root.querySelector<HTMLButtonElement>('[role="alertdialog"] .alert-ok');
     expect(ok?.closest("[role=alertdialog]")?.textContent).toContain(
       "You have been kicked from the game.",
     );
     ok?.click();
     await Promise.resolve();
     await Promise.resolve();
-    // OK closes the alert; the title screen replaces the Control Panel once the connection is back.
-    expect(document.querySelector('[role="alertdialog"] .alert-ok')).toBeNull();
+    expect(root.querySelector('[role="alertdialog"] .alert-ok')).toBeNull();
     app.stop();
   });
 

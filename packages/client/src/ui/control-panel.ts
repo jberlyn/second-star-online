@@ -5,7 +5,6 @@
  *
  * - While it is open the admin is online but off the map, as in the World Editor (the server's
  *   `openControlPanel`).
- * - The header uses the classic Game and Chat menus for the tools available here.
  * - The sidebar: the admin pages your role may use, grouped, then the classic editors (they leave
  *   the Control Panel for their own screens without putting you back on the map). Groups keep the
  *   order their first page is listed in; the entries under each are in A–Z order.
@@ -15,9 +14,6 @@ import type { Permission } from "@secondstaronline/shared";
 
 import { action } from "./action.ts";
 import { confirmBox } from "./control-panel-kit.ts";
-import type { Room } from "./gamemenu.ts";
-import { createMenuBar, type MenuItem } from "./menubar.ts";
-
 /** One admin page. */
 export interface PanelPage {
   /** Stable id, kept on its sidebar link as `data-page`. */
@@ -54,12 +50,6 @@ export interface PanelLink {
 
 export interface ControlPanelActions {
   returnToGame(): void;
-  returnToTitle(): void;
-  openFriends(): void;
-  openWho(): void;
-  sendIm(): void;
-  enterRoom(room: Room): void;
-  playerSettings(): void;
 }
 
 export interface ControlPanelOptions {
@@ -81,8 +71,6 @@ export interface ControlPanel {
   go(id: string, then?: () => void): void;
   /** Your permissions changed: redraws the sidebar and leaves a page you may no longer use. */
   refresh(): void;
-  /** An IM came while the Control Panel is open: counted on Send IM until it is clicked. */
-  noteIm(): void;
   /** Answers an open leave question with "stay" (the Control Panel is going away under it). */
   closeQuestions(): void;
   /** The Control Panel is no longer on screen: questions close and no page is open. */
@@ -90,80 +78,16 @@ export interface ControlPanel {
   /** As `close`, and the next opening starts on the first page (a new session). */
   reset(): void;
   /**
-   * Shows a line from the server (a refused chat room or IM, a broadcast) under the header: the
+   * Shows a line from the server (a refused chat room or IM, a broadcast) above the page: the
    * game's chat log is not on screen here.
    */
   notice(text: string): void;
 }
 
-/** The chat rooms the header lists, in the Chat menu's order. */
-const ROOMS: readonly { room: Room; label: string }[] = [
-  { room: "general", label: "General Chat" },
-  { room: "newPlayer", label: "New Player Chat" },
-  { room: "tradingPost", label: "Trading Post Chat" },
-  { room: "guild", label: "Guild Chat" },
-  { room: "admin", label: "Admin Chat" },
-];
-
 export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   const { actions } = opts;
   const root = document.createElement("div");
   root.className = "control-panel";
-
-  // ---- header ----
-  const header = document.createElement("header");
-  header.className = "control-panel-header";
-  const brand = document.createElement("span");
-  brand.className = "control-panel-brand";
-  brand.textContent = "Control Panel";
-  let unread = 0;
-  const item = (
-    id: string,
-    label: string,
-    run: () => void,
-  ): Extract<MenuItem, { kind: "item" }> => ({
-    kind: "item",
-    actionId: `control-panel-${id}`,
-    label,
-    run,
-  });
-  const menu = createMenuBar(
-    [
-      {
-        title: "Game",
-        caption: () => (unread ? `Game (${unread} new IM${unread === 1 ? "" : "s"})` : "Game"),
-        items: [
-          item("return", "Return to Game", () => guard(actions.returnToGame, "return to the game")),
-          { kind: "sep" },
-          item("friends", "Friends", actions.openFriends),
-          item("who", "Who's Online", actions.openWho),
-          item("im", "Send IM", () => {
-            unread = 0;
-            menu.refresh();
-            actions.sendIm();
-          }),
-          { kind: "sep" },
-          item("player-settings", "Player Settings", actions.playerSettings),
-          item("title", "Return To Title Screen", () =>
-            guard(actions.returnToTitle, "return to the title screen"),
-          ),
-        ],
-      },
-      {
-        title: "Chat",
-        items: ROOMS.map(({ room, label }) => ({
-          ...item(
-            `room-${room.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-            label,
-            () => actions.enterRoom(room),
-          ),
-          visible: () => room !== "admin" || opts.can("adminChat"),
-        })),
-      },
-    ],
-    { fluid: true },
-  );
-  header.append(brand, menu.el);
 
   // ---- sidebar and main ----
   const body = document.createElement("div");
@@ -181,7 +105,12 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   notice.className = "control-panel-notice";
   notice.setAttribute("role", "status");
   notice.hidden = true;
-  root.append(header, notice, body);
+  const back = action(document.createElement("button"), "control-panel-return");
+  back.type = "button";
+  back.className = "control-panel-btn";
+  back.textContent = "Return to Game";
+  back.addEventListener("click", () => guard(actions.returnToGame, "return to the game"));
+  root.append(notice, body);
 
   let current: PanelPage | null = null;
   /** The page to come back to when the Control Panel opens again. */
@@ -282,6 +211,7 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
     }
     const groups = [...new Set(entries.map((e) => e.group))];
     side.replaceChildren(
+      back,
       ...groups.map((g) => {
         const sec = document.createElement("section");
         sec.className = "control-panel-group";
@@ -312,15 +242,11 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       closeQuestions();
       notice.hidden = true;
       notice.textContent = "";
-      menu.close();
-      unread = 0;
-      menu.refresh();
       drawSidebar();
       show(allowed().find((p) => p.id === last) ?? first());
     },
     go,
     refresh() {
-      menu.close();
       drawSidebar();
       if (current && !allowed().includes(current)) {
         // A page you may no longer use drops what it held, even with changes.
@@ -335,23 +261,15 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       }
     },
     close() {
-      menu.close();
       closeQuestions();
       current?.onHide?.();
       current = null;
     },
     reset() {
-      menu.close();
       closeQuestions();
       current?.onHide?.();
       current = null;
       last = null;
-    },
-    noteIm() {
-      if (root.isConnected) {
-        unread++;
-        menu.refresh();
-      }
     },
     closeQuestions,
     notice(text) {

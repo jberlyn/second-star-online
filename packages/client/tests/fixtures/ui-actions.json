@@ -249,6 +249,11 @@
     "hidden": 0,
     "disabled": 0
   },
+  "control-panel-return": {
+    "count": 1,
+    "disabled": 0,
+    "hidden": 0
+  },
   "control-panel-row": {
     "count": 1,
     "hidden": 0,
@@ -1240,12 +1245,12 @@
     "disabled": 0
   },
   "menu-dismiss": {
-    "count": 2,
-    "hidden": 2,
+    "count": 1,
+    "hidden": 1,
     "disabled": 0
   },
   "menu-focus": {
-    "count": 2,
+    "count": 1,
     "hidden": 0,
     "disabled": 0
   },
@@ -1255,12 +1260,12 @@
     "disabled": 0
   },
   "menu-open-chat": {
-    "count": 2,
+    "count": 1,
     "hidden": 1,
     "disabled": 0
   },
   "menu-open-game": {
-    "count": 2,
+    "count": 1,
     "hidden": 0,
     "disabled": 0
   },

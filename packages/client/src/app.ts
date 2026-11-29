@@ -1213,15 +1213,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     ],
     // The classic editors are its World and NPCs pages now (issues #32, #33).
     links: [],
-    actions: {
-      returnToGame: menuActions.returnToGame,
-      returnToTitle: menuActions.returnToTitle,
-      openFriends: menuActions.openFriends,
-      openWho: menuActions.openWho,
-      sendIm: menuActions.sendIm,
-      enterRoom: menuActions.enterRoom,
-      playerSettings: menuActions.playerSettings,
-    },
+    actions: { returnToGame: menuActions.returnToGame },
     can: (permission) => permissions.has(permission),
   });
   /** Out of an editor or the Control Panel: open questions close and unsaved drafts go. */
@@ -1232,7 +1224,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     }
     editing = null;
   };
-  /** Puts the Control Panel in the game's place; the floating windows go to their own size over it. */
+  const deferredAlerts: string[] = [];
   const showControlPanel = () => {
     releaseFocus();
     game = null;
@@ -1240,8 +1232,9 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     screenStage = null;
     atTitle = false;
     menuBar.refresh();
+    windows.el.remove();
+    alerts.remove();
     container.replaceChildren(controlPanel.el);
-    windows.setScale(1);
     controlPanel.open();
   };
   const applyPrefs = (next: PlayerPreferences) => {
@@ -1432,7 +1425,8 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   const container = document.createElement("div");
   container.className = "app";
   container.dataset.shell = "desktop";
-  root.append(container, windows.el);
+  const alerts = document.createElement("div");
+  root.append(container, windows.el, alerts);
 
   let screenStage: HTMLElement | null = null;
   /**
@@ -1553,13 +1547,20 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     });
     game = view;
     container.replaceChildren(view.root);
+    if (!windows.el.parentElement) {
+      root.append(windows.el, alerts);
+    }
     relayout();
+    for (const text of deferredAlerts.splice(0)) {
+      void showAlert(alerts, text);
+    }
   };
 
   function relayout() {
     if (editing === "controlPanel") {
-      windows.setScale(1);
-    } else if (game) {
+      return;
+    }
+    if (game) {
       game.fit(window.innerWidth, window.innerHeight, prefs.gameSize === "sharp");
       windows.setScale(game.scale);
     } else {
@@ -1652,15 +1653,20 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         }
         return;
       case "denied":
-        void showAlert(root, msg.text);
+        void showAlert(alerts, msg.text);
         return;
       case "created":
-        void showAlert(root, msg.text).then(toTitle);
+        void showAlert(alerts, msg.text).then(toTitle);
         return;
       case "kicked":
         // 1.6 prints the kick line, shows the alert over the game and only then plays frame 1,
         // so the title waits for OK.
-        kickAlert = showAlert(root, msg.text);
+        if (!windows.el.parentElement) {
+          leaveEditing();
+          toTitle();
+          root.append(alerts);
+        }
+        kickAlert = showAlert(alerts, msg.text);
         return;
       case "snapshot": {
         const prevMap = model.map?.name;
@@ -2068,7 +2074,11 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         news.fill(msg.photos, msg.texts);
         return;
       case "alert":
-        void showAlert(root, msg.text);
+        if (!windows.el.parentElement) {
+          deferredAlerts.push(msg.text);
+        } else {
+          void showAlert(alerts, msg.text);
+        }
         return;
       case "minute":
         model.minute = msg.minute;
@@ -2102,9 +2112,6 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
           away.log(msg.from, msg.text);
         } else {
           ims.receive(msg.from, msg.text);
-          if (editing === "controlPanel") {
-            controlPanel.noteIm();
-          }
           if (prefs.imChime) {
             audio.playChime("im");
           }
@@ -2163,6 +2170,10 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     }
     game = null;
     editing = null;
+    deferredAlerts.length = 0;
+    if (!windows.el.parentElement) {
+      root.append(windows.el, alerts);
+    }
     permissions = new Set();
     menuBar.refresh();
     sign.close();
@@ -2229,7 +2240,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     model.peers.clear();
     model.map = null;
     if (text) {
-      void showAlert(root, text);
+      void showAlert(alerts, text);
     }
     // Start over with a fresh connection, waiting out a server restart.
     void connectRetrying(() => stopped).then((c) => {
