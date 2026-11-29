@@ -281,28 +281,44 @@ export function orePool(skill: number): number {
  * A broken rock, in the original's roll order: the crystal count and the colour, each a cascade
  * whose every true line draws (the last draw kept), then the three ore rolls (each overriding the
  * last: Iron from the skill's pool, Steel from it plus 30, Star from that plus 100), then the
- * one-in-five find. Returns the item to drop, or null. Works at any Mining skill.
+ * one-in-five find. Returns the item to drop, or null. Works at any Mining skill. An ore table's
+ * `crystals: false` skips the crystal rolls and `chunks: false` the chunk rolls; with no crystal,
+ * a strike no chunk roll hits finds the table's `fallback`, or nothing.
  */
-export function rollMiningFind(skill: number, rng: Rng): string | null {
+export function rollMiningFind(
+  skill: number,
+  rng: Rng,
+  /** The ore table's options: no crystal roll, no chunk rolls, or a find when neither gives one. */
+  opts: {
+    crystals?: boolean | undefined;
+    chunks?: boolean | undefined;
+    fallback?: string | undefined;
+  } = {},
+): string | null {
   const m = G.mining;
   if (!m) {
     // No mining section: no table can be an ore strike (the schema refuses one), so nothing drops.
     return null;
   }
-  const count = gtRoll(m.count, skill, m.countDefault, rng);
-  const roll = gtRoll(m.colourPool, skill, m.colourDefault, rng);
-  let item = `${count} ${m.colours[roll - 1] ?? "Blue"} Crystal`;
-  const base = orePool(skill);
-  const steel = base + m.ore.steelAdd; // the Steel pool: the base pool plus 30
-  const star = steel + m.ore.starAdd; // the Star pool: the Steel pool plus 100
-  if (rng.random(base) === 1) {
-    item = m.ore.items[0];
+  let item: string | null = opts.fallback ?? null;
+  if (opts.crystals !== false) {
+    const count = gtRoll(m.count, skill, m.countDefault, rng);
+    const roll = gtRoll(m.colourPool, skill, m.colourDefault, rng);
+    item = `${count} ${m.colours[roll - 1] ?? "Blue"} Crystal`;
   }
-  if (rng.random(steel) === 1) {
-    item = m.ore.items[1];
-  }
-  if (rng.random(star) === 1) {
-    item = m.ore.items[2];
+  if (opts.chunks !== false) {
+    const base = orePool(skill);
+    const steel = base + m.ore.steelAdd; // the Steel pool: the base pool plus 30
+    const star = steel + m.ore.starAdd; // the Star pool: the Steel pool plus 100
+    if (rng.random(base) === 1) {
+      item = m.ore.items[0];
+    }
+    if (rng.random(steel) === 1) {
+      item = m.ore.items[1];
+    }
+    if (rng.random(star) === 1) {
+      item = m.ore.items[2];
+    }
   }
   return rng.random(m.findChance) === 1 ? item : null;
 }
@@ -321,7 +337,7 @@ export function rollYield(name: string | undefined, skill: number, rng: Rng): st
     return null;
   }
   if (t.kind === "ore") {
-    return rollMiningFind(skill, rng);
+    return rollMiningFind(skill, rng, t);
   }
   return rng.random(yieldOdds(t, skill)) === 1 ? t.item : null;
 }

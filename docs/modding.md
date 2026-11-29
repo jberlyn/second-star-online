@@ -107,7 +107,7 @@ Because `contains` tests the entire name string, it also matches runtime-generat
 | `containers.capacity` | Lines a container holds | Last | `capacity`; default `containers.defaultCapacity` |
 | `containers.uniqueIds` | Containers assigned a `#id` in a bag | Any | Boolean |
 | `gear` | Stat bonus from worn item | Every match adds | `power` (`spell`, `blackArts`, `martialArts`, `attack`, `killXp`), `add`, `slot` |
-| `swing.cooldowns` | Swing delays for a worn item | Last | `atDelay`, `actionDelay`; default `14, 14` |
+| `swing.cooldowns` | Swing delays for a worn item | Last (the delays); any (speed-ups) | `atDelay`, `actionDelay` (both or neither); default `14, 14`. `speedUp` (optional): frames taken off both delays after the last matching row sets them, added up over every matching row (a ring's 1 and wings' 2 make 3), never below 1. A row sets the delays, a speed-up or both |
 | `tools` | What a tool can do, and its swing ladder (see [Tools and gathering](#tools-and-gathering)) | Every match adds; last `ladder` | `can`, `tier`, `ladder`, `counter` |
 | `requires` | What an item needs before it is equipped or used (see [Requirements](#requirements)) | Every match must be met | `on` (`equip`, `use`), `needs` skill or `level`, `atLeast`, `text` |
 | `swing.sounds` | Swing sound by weapon | First | Sound name or `null` (silent); default `swordswing` |
@@ -175,7 +175,7 @@ The **engine fixtures** never take a behaviour, and no new content item may take
 | `tierBonus` | Percentage points `odds` gains for each tier the tool is above the node's `tier`, so a better axe chops faster. Only with `odds` |
 | `depletes` | A success uses the node up (turns it into `becomes`) 1 time in this many, rolled after the success; until then the tile stays and keeps giving (an oak's several logs). Left out, every success uses it up, with no dice (1.6) |
 | `respawn` | Seconds after the node is used up until its tile turns back, whether or not anyone is on the map. The wait is saved with the map's tiles (`tile_respawns`), so a restart keeps it; a tile changed while it waits (planted, edited, grown back) drops it. Left out, only `gathering.regrowth.checks` bring it back (1.6) |
-| `yield` | A table in `yields`, rolled on every success |
+| `yield` | A table in `yields`, rolled on every success: `{ "kind": "chance", "item", "chance", "bySkill"? }` drops its item 1 time in `chance`, or `{ "kind": "ore" }`, the mining strike from `gathering.mining`. An ore table may add `"crystals": false` (no crystal roll), `"chunks": false` (no Iron, Steel or Star rolls) and, with no crystals, `"fallback"`, the item a strike finds when no chunk roll hits (left out: nothing). So two tools on one rock find different things: two nodes on the rock's tile, each with its own `tools` and `yield`, such as a hammer's `{ "kind": "ore", "chunks": false }` (crystals only) and a pickaxe's `{ "kind": "ore", "crystals": false, "fallback": "Chunk of Coal" }` (coal, and sometimes Iron, Steel or Star) |
 | `treasure` | Every success may uncover the buried treasure (Classic: the dig) |
 | `hitSound`, `successSound` | The swing sound when the faced tile is the node's, and the sound to the gatherer on a success |
 | `strikeFx` | `{ "fx", "frames" }`: the effect run everyone on the map sees on the tile at every swing that strikes it (a refused swing shows none), frames `<fx>-1` to `<fx>-<frames>`, each frame's anchor at the tile's character point (its centre, 2 px above its top). Left out, nothing shows. Classic: `Wood Chips` on trees, `Rock Chips`, `Ice Chips` and `Ember Chips` on the three rocks, 12 frames each. Upload a run's pictures on **Effects**; a publish names a run with missing frames |
@@ -828,7 +828,7 @@ A skill with no settings for a source never trains from it and rolls nothing. Cl
 
 **XP is saved** as each skill's running total beside its value (`character_skills.xp`). Switching a skill from `chance` to `xp` starts its XP at its level's total; switching back keeps the value and leaves the XP unread; changing a curve keeps the level and holds the XP inside its range. None of these lowers a skill.
 
-**The advance line** is `progression.line`, the same for every skill and source, `{skill}` being the skill's display name.
+**The advance line** is `progression.line`, the same for every skill and source, `{skill}` being the skill's display name and `{level}` the level reached (one line for each level gained). **The level-up line** is `progression.levelUpLine`, said once for each character level gained, `{level}` being the new level; left out, 1.6's "You have become more powerful!".
 
 **Teaching items** (`item-rules.json` `use.skillBooks`): reading one uses it up only when it teaches: at its `upTo` or the skill's own cap, or when its formula gives nothing this read, it says there is nothing more to learn and stays. On a `chance` skill it adds `points` (a formula), never past `upTo`; on an `xp` skill it gives `xp` (or, without one, the points), the level never passing `upTo`. Classic's books add `1 + random(5)` up to 77.
 

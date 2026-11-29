@@ -265,6 +265,7 @@ const KEY_LABELS: Record<string, string> = {
   hitMe2: "against monsters",
   atDelay: "attack delay",
   actionDelay: "action delay",
+  speedUp: "speeds up by",
   spellDefense: "Spell protection",
   twoHanded: "Needs both hands",
   classes: "Only these classes",

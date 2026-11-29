@@ -96,7 +96,9 @@ const skillOf = (p: Player, skill: string) => skillValue(p.char.skills, skill);
  * the harvest node's own amount for an `xp` skill; `tier` the tool's.
  */
 function gain(p: Player, i: number | undefined, rng: Rng, extra: TrainExtra): string[] {
-  return i === undefined ? [] : advancedLines(i, train(fighterOf(p), i, "gather", rng, extra));
+  return i === undefined
+    ? []
+    : advancedLines(i, train(fighterOf(p), i, "gather", rng, extra), p.char.skills);
 }
 
 function faced(p: Player): { x: number; y: number } {

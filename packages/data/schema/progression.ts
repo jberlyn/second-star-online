@@ -197,10 +197,15 @@ export type Curve = z.infer<typeof curveSchema>;
 /** The world's progression settings. */
 export const progressionSchema = z.strictObject({
   /**
-   * The line printed when any skill rises, `{skill}` being its display name. An `xp` skill prints
-   * it once per level gained.
+   * The line printed when any skill rises, `{skill}` being its display name and `{level}` its new
+   * level. An `xp` skill prints it once per level gained.
    */
   line: z.string().min(1).max(200),
+  /**
+   * The line printed for each character level gained, `{level}` being the new level. Left out:
+   * "You have become more powerful!" (1.6).
+   */
+  levelUpLine: z.string().min(1).max(200).optional(),
   tables: z.record(formulaName, statTableSchema),
   curves: z.record(z.string().min(1), curveSchema),
   defaults: z.strictObject({ chance: chanceSourcesSchema, xp: xpSourcesSchema }),

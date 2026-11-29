@@ -90,8 +90,19 @@ export interface Vitals {
   expNeeded: number;
 }
 
-/** The level-up line. */
+/** The level-up line when the world sets none (1.6's). */
 export const LEVEL_UP_TEXT = "You have become more powerful!";
+
+/**
+ * The lines for `levels` character levels just gained, ending at `level`: the world's
+ * `progression.levelUpLine` (else 1.6's), `{level}` the level each reached.
+ */
+export function levelUpLines(level: number, levels: number): string[] {
+  const line = content().classes.progression.levelUpLine ?? LEVEL_UP_TEXT;
+  return Array.from({ length: levels }, (_, n) =>
+    line.replaceAll("{level}", String(level - levels + 1 + n)),
+  );
+}
 
 // ---- the level curve -----------------------------------------------------------------------
 

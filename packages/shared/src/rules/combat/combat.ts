@@ -119,11 +119,27 @@ export function swingCooldowns(
   let actionDelay = BASE;
   // `swing.cooldowns`: each matching row sets both delays, so the last one wins (Ring of
   // Quickness 10/10).
-  for (const row of content().itemRules.swing.cooldowns) {
-    if (ruleMatches(equip[row.slot], row)) {
+  const rows = content().itemRules.swing.cooldowns;
+  for (const row of rows) {
+    if (
+      row.atDelay !== undefined &&
+      row.actionDelay !== undefined &&
+      ruleMatches(equip[row.slot], row)
+    ) {
       atDelay = row.atDelay;
       actionDelay = row.actionDelay;
     }
+  }
+  // Then every matching row's `speedUp` comes off both, adding up, never below 1.
+  let speedUp = 0;
+  for (const row of rows) {
+    if (row.speedUp !== undefined && ruleMatches(equip[row.slot], row)) {
+      speedUp += row.speedUp;
+    }
+  }
+  if (speedUp > 0) {
+    atDelay = Math.max(1, atDelay - speedUp);
+    actionDelay = Math.max(1, actionDelay - speedUp);
   }
   // Gear's speed-up, never a slow-down (a swing base below the gear's delay gives none).
   const quickness = Math.max(0, BASE - atDelay);

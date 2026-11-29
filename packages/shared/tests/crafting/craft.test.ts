@@ -281,6 +281,27 @@ describe("Cook", () => {
     expect(i.bag[1]).toEqual({ item: "Burned Trout", qty: 2 });
   });
 
+  test("a recipe with no burned form: a burn uses the food up and leaves nothing", () => {
+    const d = structuredClone(classicData) as ContentData;
+    for (const r of d.craft.stations.cook?.recipes ?? []) {
+      if (r.input === "Trout") {
+        delete r.burned;
+      }
+    }
+    installContent(buildContentStore(d));
+    try {
+      const i = inv(bagOf(["Trout", 2]));
+      const r = finishCraft(i, { kind: "Cook", raw: "Trout" }, 1, rngByN({ 3: [1] }));
+      expect(r).toMatchObject({ reached: true, lines: [CRAFT_TEXT.burned], added: null });
+      expect(i.bag[0]).toEqual({ item: "Trout", qty: 1 });
+      expect(i.bag.slice(1).every((l) => l === null)).toBe(true);
+      expect(burnedResult("Trout")).toBeNull();
+      expect(burnedResult("Catfish")).toBe("Burned Catfish");
+    } finally {
+      installContent(buildContentStore(classicData));
+    }
+  });
+
   test("every cookable has a burned form: a catalogue item with art and no Cook button", () => {
     const recipes = craftData.stations.cook!.recipes;
     expect(recipes.map((r) => [r.input, r.burned])).toEqual([
@@ -296,6 +317,9 @@ describe("Cook", () => {
       ["Raw Meat", "Burned Meat"],
     ]);
     for (const r of recipes) {
+      if (r.burned === undefined) {
+        throw new Error(`${r.input} has no burned form`);
+      }
       expect(burnedResult(r.input)).toBe(r.burned);
       const row = itemsData.items.find((i) => i.name === r.burned);
       expect(row?.icon, r.burned).toBe("added");

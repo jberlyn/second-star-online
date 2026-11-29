@@ -195,7 +195,7 @@ function hitMe2(
 export function gainDefence(p: Player, b: "parry" | "block", rng: Rng, lines: string[]): void {
   const i = boundSkillIndex(b);
   if (i !== undefined) {
-    lines.push(...advancedLines(i, train(fighterOf(p), i, "defend", rng)));
+    lines.push(...advancedLines(i, train(fighterOf(p), i, "defend", rng), p.char.skills));
   }
 }
 
@@ -223,7 +223,11 @@ export function gainOnHit(
     }
     seen.add(i);
     out.push(
-      ...advancedLines(i, train(fighterOf(p), i, "hit", rng, { damage: Math.max(0, damage) })),
+      ...advancedLines(
+        i,
+        train(fighterOf(p), i, "hit", rng, { damage: Math.max(0, damage) }),
+        p.char.skills,
+      ),
     );
   }
   return out;

@@ -280,7 +280,7 @@ export function recipeStep(room: Room, p: Player, ctx: RecipeCtx): Outgoing[] {
         ctx.rng,
         recipe.xp === undefined ? {} : { xp: recipe.xp },
       );
-      out.push(...advancedLines(i, levels).map((l) => tell(p, l)));
+      out.push(...advancedLines(i, levels, p.char.skills).map((l) => tell(p, l)));
     }
   }
   run.left -= 1;

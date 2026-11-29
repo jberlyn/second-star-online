@@ -327,7 +327,11 @@ export const classesWords: WordBook = {
   },
   "progression.line": {
     label: "Message when a skill goes up",
-    help: "{skill} is replaced by the skill's name.",
+    help: "{skill} is replaced by the skill's name, and {level} by the level it reached.",
+  },
+  "progression.levelUpLine": {
+    label: "Message when a character goes up a level",
+    help: '{level} is replaced by the new level. Empty: "You have become more powerful!"',
   },
   "progression.tables": {
     label: "Stat tables",

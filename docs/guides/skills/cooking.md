@@ -13,7 +13,7 @@ Cooking turns raw meat and fish into meals at a stove or campfire. Higher skill 
 
 ## How it works
 
-Face a Stove or a Campfire and choose Cook on a raw food. Cooking needs a skill of at least 1. The meal takes the [crafting timer's](README.md#crafting-time-and-failure) frames, twice as long at a Campfire, then rolls for a burn at the failure table's odds. A burn uses the raw food and leaves its burned form, which has no use; a success makes the meal.
+Face a Stove or a Campfire and choose Cook on a raw food. Cooking needs a skill of at least 1. The meal takes the [crafting timer's](README.md#crafting-time-and-failure) frames, twice as long at a Campfire, then rolls for a burn at the failure table's odds. A burn uses the raw food and leaves its burned form, which has no use (a recipe with no `burned` form leaves nothing); a success makes the meal.
 
 | Raw | Meal |
 |---|---|

@@ -10,8 +10,8 @@ import {
   countedText,
   type EffectPlan,
   findSkillIndex,
-  LEVEL_UP_TEXT,
   levelCap,
+  levelUpLines,
   QUEST_TEXT,
   setLevel,
 } from "@secondstaronline/shared";
@@ -61,16 +61,15 @@ export function makeEffects(world: World, p: Player, plan: EffectPlan): Outgoing
     p.vitalsDirty = true;
     out.push(say(p, QUEST_TEXT.xp(xp)));
   }
-  for (let n = plan.xp.length > 0 ? checkLevelUp(v, p.char.classCode) : 0; n > 0; n--) {
-    out.push(say(p, LEVEL_UP_TEXT));
-  }
+  const gainedLevels = plan.xp.length > 0 ? checkLevelUp(v, p.char.classCode) : 0;
+  out.push(...levelUpLines(v.level, gainedLevels).map((l) => say(p, l)));
   for (const s of plan.skillXp) {
     const i = findSkillIndex(s.skill);
     if (i === undefined) {
       continue;
     }
     const gained = addXp(fighterOf(p), i, s.xp);
-    out.push(...advancedLines(i, gained).map((l) => say(p, l)));
+    out.push(...advancedLines(i, gained, p.char.skills).map((l) => say(p, l)));
     p.vitalsDirty = true;
   }
   for (const s of plan.skillLevels) {
@@ -83,7 +82,7 @@ export function makeEffects(world: World, p: Player, plan: EffectPlan): Outgoing
     const next = Math.min(levelCap(t, i), was + s.levels);
     if (next > was) {
       setLevel(t, i, next);
-      out.push(...advancedLines(i, next - was).map((l) => say(p, l)));
+      out.push(...advancedLines(i, next - was, p.char.skills).map((l) => say(p, l)));
       p.vitalsDirty = true;
     }
   }

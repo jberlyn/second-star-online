@@ -612,7 +612,9 @@ export function spellImp(
   // A skill the world does not have (or a Magery it does not bind) is never rolled.
   const roll = (i: number | undefined, cap?: number) => {
     if (i !== undefined) {
-      lines.push(...advancedLines(i, train(t, i, "cast", rng, cap === undefined ? {} : { cap })));
+      lines.push(
+        ...advancedLines(i, train(t, i, "cast", rng, cap === undefined ? {} : { cap }), t.skills),
+      );
     }
   };
   roll(boundSkillIndex("magery"));
@@ -670,14 +672,14 @@ export function runBook(book: string, t: Trainee, spellbook: string[], rng: Rng)
         const xp = Math.trunc(evalTeaching(skillBook.xp, t, v, rng));
         if (xp > 0) {
           const levels = addXp(t, i, xp, upTo);
-          return { kind: "skill", skill: key, lines: advancedLines(i, levels) };
+          return { kind: "skill", skill: key, lines: advancedLines(i, levels, t.skills) };
         }
       } else if (skillBook.points !== undefined) {
         const points = Math.trunc(evalTeaching(skillBook.points, t, v, rng));
         const next = Math.min(upTo, v + points);
         if (next > v) {
           setLevel(t, i, next);
-          return { kind: "skill", skill: key, lines: [advancedText(key)] };
+          return { kind: "skill", skill: key, lines: [advancedText(key, next)] };
         }
       }
     }

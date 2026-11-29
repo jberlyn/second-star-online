@@ -24,7 +24,7 @@ import {
   invAdd,
   inxitionText,
   isCannonball,
-  LEVEL_UP_TEXT,
+  levelUpLines,
   lingoContains,
   lingoEq,
   meleeKillXp,
@@ -710,8 +710,8 @@ function checkForDead(
   v.exp += xpGained(xp, v.level, sp?.level);
   owner.vitalsDirty = true;
   // One line for each level gained.
-  for (let n = checkLevelUp(v, owner.char.classCode); n > 0; n--) {
-    tell(res.out, owner, LEVEL_UP_TEXT);
+  for (const line of levelUpLines(v.level, checkLevelUp(v, owner.char.classCode))) {
+    tell(res.out, owner, line);
   }
   return true;
 }

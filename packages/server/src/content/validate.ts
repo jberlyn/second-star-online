@@ -615,7 +615,10 @@ export function referencesOf(data: ContentData): Reference[] {
     });
     cook.recipes.forEach((r, i) => {
       for (const f of ["input", "output", "burned"] as const) {
-        craft(["cook", "recipes", i, f], r[f], ["cook", "recipes", i]);
+        const v = r[f];
+        if (v !== undefined) {
+          craft(["cook", "recipes", i, f], v, ["cook", "recipes", i]);
+        }
       }
     });
   }
@@ -713,6 +716,8 @@ export function referencesOf(data: ContentData): Reference[] {
   for (const [name, t] of Object.entries(data.gather.yields)) {
     if (t.kind === "chance") {
       add(yields, [name, "item"], "item", t.item, null);
+    } else if (t.fallback !== undefined) {
+      add(yields, [name, "fallback"], "item", t.fallback, null);
     }
   }
   // A requirement row matched exactly names one item and goes with it; a "contains" row is a

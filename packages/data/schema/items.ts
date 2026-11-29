@@ -138,11 +138,20 @@ export const itemDefinitionSchema = z.strictObject({
   /** `swing.cooldowns`: the swing delays it sets while worn, one per worn slot. */
   cooldowns: z
     .array(
-      z.strictObject({
-        slot: wornSlotSchema,
-        atDelay: int.min(0).max(1000),
-        actionDelay: int.min(0).max(1000),
-      }),
+      z
+        .strictObject({
+          slot: wornSlotSchema,
+          atDelay: int.min(0).max(1000).optional(),
+          actionDelay: int.min(0).max(1000).optional(),
+          /** Frames off both delays, adding up with every other worn item's. */
+          speedUp: int.min(1).max(1000).optional(),
+        })
+        .refine((r) => (r.atDelay === undefined) === (r.actionDelay === undefined), {
+          message: "a row sets both delays or neither",
+        })
+        .refine((r) => r.atDelay !== undefined || r.speedUp !== undefined, {
+          message: "a row sets the delays, a speed-up or both",
+        }),
     )
     .optional(),
   /** `swing.sounds`: its swing sound (null: silent). Left out: the default swing. */

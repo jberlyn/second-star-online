@@ -38,8 +38,11 @@ const recipe = z.strictObject({
   xp,
   requires,
 });
-/** A cooking recipe also names what a burn makes. */
-const cookRecipe = recipe.extend({ burned: z.string().min(1), odds });
+/**
+ * A cooking recipe also names what a burn makes. Left out, a burn uses the food up and makes
+ * nothing.
+ */
+const cookRecipe = recipe.extend({ burned: z.string().min(1).optional(), odds });
 
 /** An item and how many of it. */
 const amount = z.strictObject({
@@ -248,7 +251,7 @@ export const craftDataSchema = z.strictObject({
         doubles: z.string(),
         minSkill: z.number().int(),
         timer,
-        /** The cooking recipes: an item with none cannot be cooked. A burn makes `burned`. */
+        /** The cooking recipes: an item with none cannot be cooked. A burn makes `burned` (or nothing). */
         recipes: z.array(cookRecipe).min(1),
       })
       .optional(),

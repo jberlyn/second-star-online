@@ -1687,8 +1687,52 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
           );
         }
         if (t.kind === "ore") {
+          const fallback = text(
+            "gathering-yield-fallback",
+            t.fallback ?? "",
+            (v) => {
+              if (v.trim() === "") {
+                delete t.fallback;
+              } else {
+                t.fallback = v.trim();
+              }
+              yieldEdit.edited = true;
+            },
+            itemsList.id,
+          );
+          fallback.placeholder = "Nothing";
+          fallback.disabled = t.crystals !== false;
           fields.append(
-            helpLine("A mining strike: crystals and ores, from the world's mining tables."),
+            helpLine(
+              "A mining strike: crystals and ores, from the world's mining tables. Two tables on one rock, each on its own tool's harvest, let tools find different things (one crystals only, another ores only).",
+            ),
+            check("gathering-yield-crystals", t.crystals !== false, "Finds crystals", (on) => {
+              if (on) {
+                delete t.crystals;
+              } else {
+                t.crystals = false;
+              }
+              fallback.disabled = on;
+              yieldEdit.edited = true;
+            }),
+            check(
+              "gathering-yield-chunks",
+              t.chunks !== false,
+              "Finds ores (iron, steel and star chunks)",
+              (on) => {
+                if (on) {
+                  delete t.chunks;
+                } else {
+                  t.chunks = false;
+                }
+                yieldEdit.edited = true;
+              },
+            ),
+            labelled(
+              "With no crystals, otherwise finds",
+              fallback,
+              "What a strike finds when it finds no ore (a Chunk of Coal). Empty: nothing.",
+            ),
           );
           return;
         }

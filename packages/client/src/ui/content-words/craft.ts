@@ -327,7 +327,11 @@ export const craftWords: WordBook = {
   },
   "stations.cook.recipes.[].input": { label: "Raw item", names: "item" },
   "stations.cook.recipes.[].output": { label: "Cooked item", names: "item" },
-  "stations.cook.recipes.[].burned": { label: "When burned", names: "item" },
+  "stations.cook.recipes.[].burned": {
+    label: "When burned",
+    help: "What a burn leaves. Empty: a burn uses the food up and leaves nothing.",
+    names: "item",
+  },
   "stations.cook.recipes.[].xp": XP,
   ...requires("stations.cook.recipes.[]", "cook"),
   ...odds("stations.cook.recipes.[]"),

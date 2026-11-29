@@ -9,12 +9,23 @@ import { classicData } from "@secondstaronline/data/classic";
 
 import { buildContentStore, type ContentData, installContent } from "../../src/content/store.ts";
 import { dodgeFromRange } from "../../src/rules/combat/armour.ts";
-import { monsterHitsPlayer } from "../../src/rules/combat/combat.ts";
-import { type Fighter, NO_EQUIPMENT, NO_FACTION } from "../../src/rules/core/fighter.ts";
+import { monsterHitsPlayer, swingCooldowns } from "../../src/rules/combat/combat.ts";
+import {
+  type Fighter,
+  NO_EQUIPMENT,
+  NO_FACTION,
+  skillIndex,
+} from "../../src/rules/core/fighter.ts";
 import type { Rng } from "../../src/rules/core/lingo.ts";
+import { rollYield } from "../../src/rules/crafting/gather.ts";
 import { useItem } from "../../src/rules/inventory/equip.ts";
 import { type LootLine, rollKillLoot, rollLoot } from "../../src/rules/monsters/loot.ts";
-import { checkLevelUp, type Vitals } from "../../src/rules/progression/progression.ts";
+import { advancedLines, advancedText } from "../../src/rules/progression/progress.ts";
+import {
+  checkLevelUp,
+  levelUpLines,
+  type Vitals,
+} from "../../src/rules/progression/progression.ts";
 import { spellHitOnMonster } from "../../src/rules/spells/spells.ts";
 
 /** A random source with fixed results, repeating the last one when exhausted. */
@@ -209,5 +220,103 @@ describe("healing spells can pass through monsters", () => {
     expect(spellHitOnMonster("replenish-3", {}, 0, 1, scripted([1]))).toMatchObject({
       heal: true,
     });
+  });
+});
+
+/** Answers each `random(n)` from its own queue, else `n` (never a 1 unless n is 1). */
+function byN(queues: Record<number, number[]> = {}): Rng & { calls: number[] } {
+  const calls: number[] = [];
+  return {
+    calls,
+    random(n) {
+      calls.push(n);
+      const q = queues[n];
+      return q && q.length > 0 ? (q.shift() as number) : n;
+    },
+  };
+}
+
+describe("ore tables: crystals, chunks and a fallback", () => {
+  test("Classic: a strike rolls its crystal and the three chunks, then the find", () => {
+    const rng = byN({ 5: [1] });
+    expect(rollYield("Mining", 0, rng)).toBe("1 Blue Crystal");
+    expect(rng.calls).toEqual([100, 130, 230, 5]);
+    expect(rollYield("Mining", 0, byN({ 130: [1], 5: [1] }))).toBe("Chunk of Steel");
+  });
+  test("one tool's table finds crystals only, another's chunks or else its fallback", () => {
+    install((d) => {
+      d.gather.yields.Crystals = { kind: "ore", chunks: false };
+      d.gather.yields.Chunks = { kind: "ore", crystals: false, fallback: "Chunk of Coal" };
+      d.gather.yields.Bare = { kind: "ore", crystals: false };
+    });
+    const crystals = byN({ 100: [1], 5: [1] });
+    expect(rollYield("Crystals", 0, crystals)).toBe("1 Blue Crystal");
+    expect(crystals.calls).toEqual([5]);
+    expect(rollYield("Chunks", 0, byN({ 5: [1] }))).toBe("Chunk of Coal");
+    expect(rollYield("Chunks", 0, byN({ 100: [1], 5: [1] }))).toBe("Chunk of Iron");
+    expect(rollYield("Chunks", 0, byN({ 230: [1], 5: [1] }))).toBe("Chunk of Star");
+    expect(rollYield("Chunks", 0, byN({}))).toBeNull();
+    expect(rollYield("Bare", 0, byN({ 5: [1] }))).toBeNull();
+  });
+});
+
+describe("swing speed-ups add up", () => {
+  const ring = { ...NO_EQUIPMENT, ring: "Ring of Quickness" };
+  test("Classic: the Ring of Quickness sets both delays to 10", () => {
+    expect(swingCooldowns(ring, [])).toEqual({ atDelay: 10, actionDelay: 10 });
+    expect(swingCooldowns(NO_EQUIPMENT, [])).toEqual({ atDelay: 14, actionDelay: 14 });
+  });
+  test("speedUp rows take frames off and stack, never below 1", () => {
+    install((d) => {
+      d.itemRules.swing.cooldowns = [
+        { slot: "ring", match: "exact", pattern: "Ring of Quickness", speedUp: 1 },
+        { slot: "ring", match: "contains", pattern: "Wings", speedUp: 2 },
+        { slot: "weapon", match: "exact", pattern: "Long Sword", speedUp: 2 },
+        { slot: "weapon", match: "exact", pattern: "Club", atDelay: 2, actionDelay: 2 },
+      ];
+    });
+    expect(swingCooldowns(ring, [])).toEqual({ atDelay: 13, actionDelay: 13 });
+    expect(swingCooldowns({ ...NO_EQUIPMENT, ring: "Angel Wings" }, [])).toEqual({
+      atDelay: 12,
+      actionDelay: 12,
+    });
+    expect(
+      swingCooldowns({ ...NO_EQUIPMENT, ring: "Angel Wings", weapon: "Long Sword" }, []),
+    ).toEqual({ atDelay: 10, actionDelay: 10 });
+    expect(swingCooldowns({ ...NO_EQUIPMENT, ring: "Angel Wings", weapon: "Club" }, [])).toEqual({
+      atDelay: 1,
+      actionDelay: 1,
+    });
+  });
+});
+
+describe("{level} in the skill and level lines", () => {
+  test("Classic: the lines are 1.6's, with no level in them", () => {
+    const skills = Array.from({ length: 40 }, () => 0);
+    const punch = skillIndex("Punch");
+    skills[punch] = 12;
+    expect(advancedLines(punch, 1, skills)).toEqual(["You have advanced in the art of Punch!"]);
+    expect(levelUpLines(5, 2)).toEqual([
+      "You have become more powerful!",
+      "You have become more powerful!",
+    ]);
+  });
+  test("a world's lines name each level reached", () => {
+    install((d) => {
+      d.classes.progression.line = "You have advanced to level {level} in the art of {skill}.";
+      d.classes.progression.levelUpLine = "You have advanced to level {level}.";
+    });
+    const skills = Array.from({ length: 40 }, () => 0);
+    const punch = skillIndex("Punch");
+    skills[punch] = 12;
+    expect(advancedLines(punch, 2, skills)).toEqual([
+      "You have advanced to level 11 in the art of Punch.",
+      "You have advanced to level 12 in the art of Punch.",
+    ]);
+    expect(advancedText("Punch", 30)).toBe("You have advanced to level 30 in the art of Punch.");
+    expect(levelUpLines(5, 2)).toEqual([
+      "You have advanced to level 4.",
+      "You have advanced to level 5.",
+    ]);
   });
 });

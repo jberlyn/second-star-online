@@ -695,14 +695,22 @@ function trainXp(
 
 /**
  * The line for a level gained, the world's `progression.line` with `{skill}` as the skill's display
- * name ("You have advanced in the art of Punch!").
+ * name ("You have advanced in the art of Punch!") and `{level}` as the level reached.
  */
-export function advancedText(skill: string): string {
-  return content().classes.progression.line.replaceAll("{skill}", skillDisplay(skill));
+export function advancedText(skill: string, level?: number): string {
+  return content()
+    .classes.progression.line.replaceAll("{skill}", skillDisplay(skill))
+    .replaceAll("{level}", level === undefined ? "" : String(level));
 }
 
-/** One line per level gained by skill `i`. */
-export function advancedLines(i: number, levels: number): string[] {
+/**
+ * One line per level gained by skill `i`, each naming the level it reached when `skills` (the
+ * skills after the gain) is given.
+ */
+export function advancedLines(i: number, levels: number, skills?: readonly number[]): string[] {
   const key = SKILL_KEYS[i] ?? "";
-  return Array.from({ length: levels }, () => advancedText(key));
+  const now = skills?.[i];
+  return Array.from({ length: levels }, (_, n) =>
+    advancedText(key, now === undefined ? undefined : now - levels + 1 + n),
+  );
 }

@@ -133,7 +133,7 @@ function gain(p: Player, kind: CraftKind, rng: Rng, out: Outgoing[], xp?: number
     return;
   }
   const levels = train(fighterOf(p), i, "craft", rng, xp === undefined ? {} : { xp });
-  out.push(...advancedLines(i, levels).map((l) => tell(p, l)));
+  out.push(...advancedLines(i, levels, p.char.skills).map((l) => tell(p, l)));
 }
 
 /**

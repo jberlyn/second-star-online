@@ -472,12 +472,12 @@ export function cookResult(item: string): string | null {
   return recipeFor(ST.cook?.recipes ?? [], item);
 }
 
-/** What a raw food becomes when it burns, or null when it cannot be cooked. */
+/**
+ * What a raw food becomes when it burns, or null when it cannot be cooked or its recipe names no
+ * burned form (a burn then uses it up and makes nothing).
+ */
 export function burnedResult(item: string): string | null {
-  return recipeFor(
-    (ST.cook?.recipes ?? []).map((r) => ({ input: r.input, output: r.burned })),
-    item,
-  );
+  return lastRow(ST.cook?.recipes ?? [], item)?.burned ?? null;
 }
 
 /** The masterwork pool by skill: 250, then 100 (>50) … 35 (>98). */

@@ -95,7 +95,10 @@ export const harvestNodeSchema = z.strictObject({
 
 /**
  * A yield table: `chance` drops its item on `random(chance) = 1` (from `bySkill`, the last row the
- * skill is above, when it has one); `ore` is the mining strike, from `gathering.mining`.
+ * skill is above, when it has one); `ore` is the mining strike, from `gathering.mining`. An ore table
+ * may leave out the crystal roll (`crystals: false`) or the chunk rolls (`chunks: false`); with no
+ * crystals, a strike whose chunk rolls all miss finds `fallback` (left out: nothing). So two tools on
+ * one rock can find different things: one node's table crystals only, another's chunks only.
  */
 export const yieldTableSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -107,7 +110,15 @@ export const yieldTableSchema = z.discriminatedUnion("kind", [
       .min(1)
       .optional(),
   }),
-  z.strictObject({ kind: z.literal("ore") }),
+  z.strictObject({
+    kind: z.literal("ore"),
+    /** Whether a strike rolls a crystal (its count and colour). Left out: yes. */
+    crystals: z.boolean().optional(),
+    /** Whether a strike rolls the three chunks (Iron, Steel, Star). Left out: yes. */
+    chunks: z.boolean().optional(),
+    /** With `crystals: false`, what a strike finds when no chunk roll hits. Left out: nothing. */
+    fallback: z.string().min(1).optional(),
+  }),
 ]);
 
 export const gatherDataSchema = z

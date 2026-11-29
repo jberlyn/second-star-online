@@ -309,13 +309,25 @@ export const itemRulesDataSchema = z
       }),
     ),
     swing: z.strictObject({
-      /** The cooldowns a swing sets for a worn item, last match wins. */
+      /**
+       * The cooldowns a swing sets for a worn item: a row's `atDelay` and `actionDelay` set both
+       * delays, last match wins; then every matching row's `speedUp` takes that many frames off
+       * both, adding up (a ring's 1 and wings' 2 make 3), never below 1. A row sets the delays,
+       * speeds them up, or both.
+       */
       cooldowns: z.array(
         strictRow({
           slot: wornSlotSchema,
-          atDelay: int,
-          actionDelay: int,
-        }),
+          atDelay: int.optional(),
+          actionDelay: int.optional(),
+          speedUp: int.min(1).max(1000).optional(),
+        })
+          .refine((r) => (r.atDelay === undefined) === (r.actionDelay === undefined), {
+            message: "a row sets both delays or neither",
+          })
+          .refine((r) => r.atDelay !== undefined || r.speedUp !== undefined, {
+            message: "a row sets the delays, a speed-up or both",
+          }),
       ),
       /**
        * The sound of a swing by weapon, first match, else `swordswing`:

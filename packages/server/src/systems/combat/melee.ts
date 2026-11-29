@@ -26,13 +26,14 @@ import {
   crystalSlotIn,
   damagedForm,
   FACING_DELTA,
+  findSkillIndex,
   firstMatch,
   flickerFrames,
   hasBehaviour,
   holyWeaponBonus,
   invDelSlot,
   isArenaTile,
-  LEVEL_UP_TEXT,
+  levelUpLines,
   lootDecaySeconds,
   meleeDamageVsMonster,
   meleeKillXp,
@@ -347,7 +348,7 @@ function gainOnShot(p: Player, ctx: MeleeCtx, ev: SwingEvents): void {
   // An unbound skill is never trained.
   const gain = (i: number | undefined) => {
     if (i !== undefined) {
-      ev.lines.push(...advancedLines(i, train(fighterOf(p), i, "shot", ctx.rng)));
+      ev.lines.push(...advancedLines(i, train(fighterOf(p), i, "shot", ctx.rng), p.char.skills));
     }
   };
   gain(boundSkillIndex("archery"));
@@ -553,11 +554,13 @@ function smash(
   p.vitalsDirty = true;
   // Skill gain, then the level check.
   const f = fighterOf(p);
-  for (const s of rollKillSkillGain(f, sp?.body ?? 0, ctx.rng, sp?.skillXp, m.name)) {
-    ev.lines.push(advancedText(s));
-  }
+  // One line a level, each naming the level it reached (a skill may rise several at once).
+  const gained = rollKillSkillGain(f, sp?.body ?? 0, ctx.rng, sp?.skillXp, m.name);
+  gained.forEach((s, k) => {
+    const i = findSkillIndex(s);
+    const later = gained.slice(k + 1).filter((x) => x === s).length;
+    ev.lines.push(advancedText(s, i === undefined ? undefined : (f.skills[i] ?? 0) - later));
+  });
   // One line for each level gained.
-  for (let n = checkLevelUp(v, p.char.classCode); n > 0; n--) {
-    ev.lines.push(LEVEL_UP_TEXT);
-  }
+  ev.lines.push(...levelUpLines(v.level, checkLevelUp(v, p.char.classCode)));
 }
