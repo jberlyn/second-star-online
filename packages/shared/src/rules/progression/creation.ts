@@ -136,7 +136,7 @@ export function nameError(name: string): string | null {
 }
 
 /** The stat rules the + and − buttons enforced. Null when valid. */
-export function statsError(s: SpentStats): string | null {
+export function statsError(s: SpentStats, requireAllPoints = false): string | null {
   const values = [s.str, s.sta, s.int, s.wis, s.dex];
   if (values.some((v) => !Number.isInteger(v) || v < STAT_MIN || v > STAT_MAX)) {
     return "Each stat must be between 1 and 20.";
@@ -145,11 +145,14 @@ export function statsError(s: SpentStats): string | null {
   if (spent > CREATION_POINTS) {
     return "You have spent more than 50 points.";
   }
+  if (requireAllPoints && spent < CREATION_POINTS) {
+    return "You need to allocate all of your stat points to create a character.";
+  }
   return null;
 }
 
 /** Every rule of the creation screen. Null when the choice is valid. */
-export function creationError(c: CreationChoice): string | null {
+export function creationError(c: CreationChoice, requireAllPoints = true): string | null {
   const n = nameError(c.name);
   if (n) {
     return n;
@@ -163,7 +166,7 @@ export function creationError(c: CreationChoice): string | null {
   if (!startClass(c.classCode)) {
     return "Choose a class.";
   }
-  return statsError(c);
+  return statsError(c, requireAllPoints);
 }
 
 /** The character record a new character starts with. */

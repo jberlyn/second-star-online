@@ -193,11 +193,11 @@ describe("sexes are content", () => {
       name: "Ann",
       head: 12,
       classCode: 1,
-      str: 1,
-      sta: 1,
-      int: 1,
-      wis: 1,
-      dex: 1,
+      str: 11,
+      sta: 11,
+      int: 11,
+      wis: 11,
+      dex: 11,
     };
     expect(creationError({ ...base, sex: 4 })).toBeNull();
     expect(creationError({ ...base, sex: 2, head: 2 })).toBe("Choose elf, human or orc.");

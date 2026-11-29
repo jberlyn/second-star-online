@@ -43,11 +43,11 @@ describe("the World page (issue #33)", () => {
         sex: 1,
         head: 1,
         classCode: 1,
-        str: 10,
-        sta: 10,
-        int: 10,
-        wis: 10,
-        dex: 10,
+        str: 11,
+        sta: 11,
+        int: 11,
+        wis: 11,
+        dex: 11,
       });
       const l = await game.login(name, "pw", "10.0.0.1");
       if (!l.ok) {

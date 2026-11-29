@@ -70,11 +70,11 @@ describe("log everyone out while publishing", () => {
     sex: 1,
     head: 1,
     classCode: 1,
-    str: 10,
-    sta: 10,
-    int: 10,
-    wis: 10,
-    dex: 10,
+    str: 11,
+    sta: 11,
+    int: 11,
+    wis: 11,
+    dex: 11,
   });
 
   async function make(name: string, role?: string, online = true) {

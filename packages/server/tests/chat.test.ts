@@ -302,7 +302,7 @@ describe("presence and the login greeting", () => {
         sta: 10,
         int: 10,
         wis: 10,
-        dex: 10,
+        dex: 15,
       });
       expect(r).toEqual({ ok: true });
       const l = await game.login(name, "pw");

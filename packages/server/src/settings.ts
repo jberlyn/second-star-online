@@ -428,6 +428,15 @@ export const SETTINGS = {
       "How many wrong passwords one address may try on one account in 5 minutes before that pair is refused. 0 turns the limit off. A restart clears the counts.",
     source: "SSO addition. 1.6 had no limit.",
   }),
+  requireAllCreationStatPoints: def({
+    page: "logins",
+    label: "Require all starting stat points",
+    form: { kind: "bool" },
+    schema: z.boolean(),
+    default: true,
+    tooltip: "Players must allocate all 50 stat points before they can create a character.",
+    source: "SSO addition. 1.6 allowed unspent points.",
+  }),
   createsPerIp: def({
     page: "logins",
     label: "New characters per address",

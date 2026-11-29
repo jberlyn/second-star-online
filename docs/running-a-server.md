@@ -902,6 +902,7 @@ Death drops and how long monster loot lasts moved to the Control Panel's [Game R
 | `loginFailsPerIp` | Failed logins per address | `20` | `0`–`1000` | Failed logins per address (IPv6 `/64`) in 5 minutes before refusal (`0` disables). A role with the login-limit bypass (moderators and administrators by default) still gets one try per account from an address over the limit, so an operator behind a shared address can log in, but a wrong password ends that too until the window passes. |
 | `loginFailsPerAccount` | Failed logins per account | `5` | `0`–`1000` | Wrong passwords per address+account pair in 5 minutes before refusal (`0` disables; no role exemption). |
 | `createsPerIp` | New characters per address | `3` | `0`–`1000` | Character creations per address (IPv6 `/64`) per hour (`0` disables; no role exemption). |
+| `requireAllCreationStatPoints` | Require all starting stat points | On | On or off | Players must allocate all 50 stat points to create a character, including in Classic worlds. Turn this off to allow unspent points. |
 
 ### Logs
 

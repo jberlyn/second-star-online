@@ -29,12 +29,12 @@ An entry uses this shape; `Pinned by` is optional:
 
 | Section | Entries |
 |---|---:|
-| [Design changes](#design-changes) | 87 |
+| [Design changes](#design-changes) | 88 |
 | [Fixed bugs](#fixed-bugs) | 303 |
 | [Kept on purpose](#kept-on-purpose) | 12 |
 | [Server authority and exploits](#server-authority-and-exploits) | 140 |
 | [Not in SSO](#not-in-sso) | 39 |
-| **Total** | **581** |
+| **Total** | **582** |
 
 By system (the code folder that holds the change):
 
@@ -554,6 +554,15 @@ Deliberate changes to how the game plays, what it contains, or where it runs.
 - **Pinned by:** `death: the dying player gets { t: "death" } after the tick's vitals, once, and nobody else does` (packages/server/tests/monsters.test.ts); `death: black for one draw, then frozen until the respawn map is drawn` (packages/client/tests/death-stage.test.ts)
 
 ### Other design changes
+
+#### Character creation requires spending all starting stat points
+- **Kind:** Other
+- **What you notice:** The creation screen warns you to allocate all 50 stat points if you try to create a character with points left.
+- **1.6:** You could create a character with unspent points.
+- **SSO:** The requirement is on by default, including in Classic worlds. Operators can turn it off under Server Settings → Logins.
+- **Why:** Players start with the full stat budget available to every new character.
+- **In the code:** `packages/server/src/settings.ts` (`requireAllCreationStatPoints`), `packages/shared/src/rules/progression/creation.ts` (`creationError`)
+- **Pinned by:** `creation requires all stat points by default and the operator can allow unspent points` (packages/server/tests/world.test.ts)
 
 #### Guild halls belong to their guild
 - **Kind:** Other

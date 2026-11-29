@@ -3367,7 +3367,7 @@ export function createGame(deps: GameDeps): Game {
         wis: msg.wis,
         dex: msg.dex,
       };
-      const error = creationError(choice);
+      const error = creationError(choice, settings.requireAllCreationStatPoints);
       if (error) {
         return { ok: false, text: error };
       }
@@ -3400,7 +3400,7 @@ export function createGame(deps: GameDeps): Game {
         return { ok: false, text: TEXT.publishing };
       }
       // A publish during the hash may have taken the class off the screen: checked again.
-      const late = creationError(choice);
+      const late = creationError(choice, settings.requireAllCreationStatPoints);
       if (late) {
         unnoteCreate(limits, ip, counted);
         return { ok: false, text: late };

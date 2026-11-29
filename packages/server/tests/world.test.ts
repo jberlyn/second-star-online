@@ -843,6 +843,29 @@ describe("game: creation through the real database", () => {
     });
     expect(r).toEqual({ ok: false, text: "You have spent more than 50 points." });
   });
+
+  test("creation requires all stat points by default and the operator can allow unspent points", async () => {
+    const choice = {
+      t: "create" as const,
+      name: "Cora",
+      password: "pw",
+      sex: 1,
+      head: 1,
+      classCode: 1,
+      str: 10,
+      sta: 11,
+      int: 11,
+      wis: 11,
+      dex: 11,
+    };
+    expect(await game.create(choice)).toEqual({
+      ok: false,
+      text: "You need to allocate all of your stat points to create a character.",
+    });
+    saveSettingOverride(db, "requireAllCreationStatPoints", false, NOW);
+    const permissive = createGame({ db, send: () => {}, isoNow: () => NOW, rng: NEVER_PUSH });
+    expect(await permissive.create(choice)).toEqual({ ok: true });
+  });
 });
 
 describe("the respawn point", () => {
