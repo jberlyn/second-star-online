@@ -1609,6 +1609,12 @@ body {
 .world-page.plain-editor .world-tool-row .balance-field {
   max-width: 260px;
 }
+/* The field's `display: flex` outranks the browser's [hidden] rule: the Walkability tool swaps the
+   layer for its brush, so the one not in use must really go. */
+.world-page.plain-editor .world-tool-row .balance-field[hidden],
+.world-page.plain-editor .world-toolbar [hidden] {
+  display: none;
+}
 .world-page.plain-editor .world-tool-help,
 .world-page.plain-editor .world-current-tile {
   margin: 2px 0;
