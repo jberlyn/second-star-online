@@ -693,7 +693,11 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     "text",
     "Name & signs",
     "The name players see as they enter, and the text of the map's signs.",
-    labelled("Map name", header, "Shown at the top as players enter the map."),
+    labelled(
+      "Map name",
+      header,
+      "Shown under the play area while players are on the map. A long one is drawn smaller.",
+    ),
     ...signs.map((t, i) => labelled(`Sign ${i + 1}`, t)),
   );
   const sRules = section(

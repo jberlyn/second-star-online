@@ -3780,7 +3780,8 @@ body {
 }
 
 /* The map header (the map-header field on sprite 299, 319×16 at (139, 426);
-   Arial 12 white, centred, a 1 px shadow (text-styles.jsonl WorldEdit #45). */
+   Arial 12 white, centred, a 1 px shadow (text-styles.jsonl WorldEdit #45). A title too long
+   for it gets the whole bar and a smaller size (ui/map-header.ts sets them inline). */
 .map-header {
   color: #fff;
   font:
@@ -3796,6 +3797,11 @@ body {
 }
 .map-header:empty {
   display: none;
+}
+/* A title too long for one line even across the whole bar (ui/map-header.ts). */
+.map-header-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* The Guild Center (frame 72; ui/guildcenter.ts): in place on the stage

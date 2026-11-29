@@ -73,6 +73,7 @@ The UI files are:
 - [packages/client/src/ui/slots.ts](../../packages/client/src/ui/slots.ts): slot machine panel.
 - [packages/client/src/ui/spellbook.ts](../../packages/client/src/ui/spellbook.ts): spellbook page.
 - [packages/client/src/ui/stage.ts](../../packages/client/src/ui/stage.ts): original-art stage placement.
+- [packages/client/src/ui/map-header.ts](../../packages/client/src/ui/map-header.ts): the map title under the playfield. A title that fits the 1.6 field (319×16 at (139, 426), Arial 12) is drawn there unchanged; a longer one (up to the 200-character limit) gets the whole bar between the frame's lower corner orbs, centred on the field, at the largest size from 12 down to 9 px that holds it on one line, then on two lines ending above the chat box, then 9 px on three. Widths come from a canvas measure in the header's font.
 - [packages/client/src/ui/trade.ts](../../packages/client/src/ui/trade.ts): trade window.
 - [packages/client/src/ui/who.ts](../../packages/client/src/ui/who.ts): online player list.
 - [packages/client/src/ui/window.ts](../../packages/client/src/ui/window.ts): floating windows.

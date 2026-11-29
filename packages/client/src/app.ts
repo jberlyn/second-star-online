@@ -127,6 +127,7 @@ import { createGuildCenter } from "./ui/guildcenter.ts";
 import { createImWindows } from "./ui/im.ts";
 import { createItemsPage } from "./ui/items-page.ts";
 import { createMailScreen } from "./ui/mail.ts";
+import { canvasMeasure, drawMapHeader } from "./ui/map-header.ts";
 import { createMenuBar, MENU_BAR_H } from "./ui/menubar.ts";
 import { createMonstersPage } from "./ui/monsters-page.ts";
 import { createNewspaper } from "./ui/newspaper.ts";
@@ -744,6 +745,8 @@ export function runApp(
   // The map header under the playfield (sprite 299).
   const header = document.createElement("div");
   header.className = "map-header";
+  // A long title takes the whole bar under the playfield, smaller (ui/map-header.ts).
+  const measureHeader = canvasMeasure();
   // House placement (ui/placement.ts).
   const leavePlacement = () => {
     if (model.ghost) {
@@ -2674,7 +2677,7 @@ export function runApp(
       updateHoverTip();
       const title = model.map?.title ?? "";
       if (header.textContent !== title) {
-        header.textContent = title;
+        drawMapHeader(header, title, measureHeader);
       }
       playfield.draw(model);
     }
