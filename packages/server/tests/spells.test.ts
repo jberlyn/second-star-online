@@ -19,6 +19,7 @@ import {
   tileLoc,
 } from "@secondstaronline/shared";
 
+import { defaultSettings } from "../src/settings.ts";
 import { npcFileNamed, setNpcFile } from "../src/systems/monsters/npcfiles.ts";
 import type { MonsterSlot } from "../src/systems/monsters/slots.ts";
 import { species } from "../src/systems/monsters/slots.ts";
@@ -71,7 +72,7 @@ const centre = (x: number, y: number) => ({ h: x * 32 + 14, v: y * 32 + 15 });
 
 function scene(rng = rngByN()) {
   const map = testMap("x1000y992");
-  const { world, join, run } = setup([map], undefined, rng);
+  const { world, join, run, deps } = setup([map], undefined, rng);
   const a = player("Ann", map, 6, 6);
   const b = player("Bob", map, 9, 6);
   for (const p of [a, b]) {
@@ -83,7 +84,7 @@ function scene(rng = rngByN()) {
   const room = world.rooms.get(map.name) as Room;
   const cast = (p: Player, spell: string, h: number, v: number) =>
     castIntent(room, p, spell, h, v, { rng });
-  return { map, world, room, a, b, run, cast, rng };
+  return { map, world, room, a, b, run, cast, rng, deps };
 }
 
 const give = (p: Player, item: string, qty: number) => {
@@ -927,6 +928,72 @@ describe("players and monsters", () => {
     run(4);
     expect(b.spell.fireSword).toBe(first); // assigned, not added
   });
+  test("design change: room HP is sent and cleared independently for each tooltip setting", () => {
+    const { map, deps, run } = scene();
+    const settings = defaultSettings();
+    deps.tooltipHealth = settings;
+    live(map, 1, "Slime", 3, 3, 8);
+    live(map, 2, "Water God", 4, 4, 9);
+    const health = () => events(run(1), "Ann").filter((ev) => ev.e === "tooltipHealth");
+    expect(health()).toEqual([]);
+
+    settings.showMonsterTooltipHp = true;
+    expect(health()).toEqual([
+      {
+        e: "tooltipHealth",
+        players: [],
+        monsters: [{ slot: 1, name: "Slime", health: { hp: 8, max: 14 } }],
+      },
+    ]);
+    expect(health()).toEqual([]);
+
+    settings.showMonsterTooltipHp = false;
+    settings.showNpcTooltipHp = true;
+    expect(health()).toEqual([
+      {
+        e: "tooltipHealth",
+        players: [],
+        monsters: [
+          { slot: 2, name: "Water God", health: { hp: 9, max: species("Water God")?.hp ?? 1 } },
+        ],
+      },
+    ]);
+
+    settings.showNpcTooltipHp = false;
+    settings.showPlayerTooltipHp = true;
+    expect(health()).toEqual([
+      {
+        e: "tooltipHealth",
+        players: [
+          { id: "Ann", health: { hp: 20, max: 40 } },
+          { id: "Bob", health: { hp: 20, max: 40 } },
+        ],
+        monsters: [],
+      },
+    ]);
+
+    settings.showPlayerTooltipHp = false;
+    expect(health()).toEqual([{ e: "tooltipHealth", players: [], monsters: [] }]);
+    expect(health()).toEqual([]);
+  });
+
+  test("design change: Radar only reports player HP when player HP sharing is enabled", () => {
+    for (const enabled of [false, true]) {
+      const { deps, a, run, cast } = scene(rngByN({ 3: Array(100).fill(2) }));
+      const settings = defaultSettings();
+      deps.tooltipHealth = settings;
+      settings.showPlayerTooltipHp = enabled;
+      a.spell.book = ["Radar"];
+      give(a, "Yellow Crystal", 10);
+      const t = at(9, 6);
+      cast(a, "Radar", t.h, t.v);
+      const lines = chat(run(12), "Ann").filter((l) => l.startsWith("*** Bob"));
+      expect(lines).toEqual([
+        enabled ? "*** Bob has 20 Hit Points." : "*** Bob has 200 Spell Points.",
+      ]);
+    }
+  });
+
   test("bug fixed: Radar on a player sends one line", () => {
     const { a, run, cast } = scene();
     a.spell.book = ["Radar"];

@@ -116,7 +116,7 @@ async function onMap(ground: GroundView[] = []) {
       }),
     );
   const frame = () => nextFrame?.(performance.now());
-  return { tip, charMenu, you, grass, at, frame };
+  return { tip, charMenu, you, grass, at, frame, receive };
 }
 
 describe("the playfield's hover tip", () => {
@@ -129,6 +129,29 @@ describe("the playfield's hover tip", () => {
     s.at("pointermove", s.grass);
     s.frame();
     expect(s.tip.hidden).toBe(true);
+  });
+
+  test("design change: a hovered character's HP bar updates and clears with server disclosure", async () => {
+    const s = await onMap();
+    s.at("pointermove", s.you);
+    s.frame();
+    expect(s.tip.querySelector("progress")).toBeNull();
+    for (const hp of [15, 7]) {
+      s.receive({
+        t: "delta",
+        events: [
+          { e: "tooltipHealth", players: [{ id: "me", health: { hp, max: 20 } }], monsters: [] },
+        ],
+      });
+      s.frame();
+      const bar = s.tip.querySelector("progress");
+      expect(bar?.value).toBe(hp);
+      expect(bar?.max).toBe(20);
+    }
+    s.receive({ t: "delta", events: [{ e: "tooltipHealth", players: [], monsters: [] }] });
+    s.frame();
+    expect(s.tip.querySelector("progress")).toBeNull();
+    expect(s.tip.textContent).toBe("Me");
   });
 
   test("design change: a pile names the item a click takes and counts the rest", async () => {

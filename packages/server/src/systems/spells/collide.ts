@@ -60,6 +60,7 @@ import { chatterOut } from "../monsters/npc.ts";
 import { hasFlag, npcFileNamed } from "../monsters/npcfiles.ts";
 import { defenseOf, type MonsterSlot, species } from "../monsters/slots.ts";
 import { spawnHp } from "../monsters/spawn.ts";
+import { sharesSlotHp, type TooltipHealthSettings } from "../monsters/tooltip-health.ts";
 import { downed } from "../progression/vitals.ts";
 import type { Outgoing, Player, Poison, Room, SpellFx } from "../world/world.ts";
 import { fxRect, monsterRect, playerRect } from "./geometry.ts";
@@ -83,6 +84,7 @@ export const MONSTER_SPELL_HIT_COLOR = 124;
 export const MONSTER_SPELL_HEAL_COLOR = 46;
 
 export interface CollideCtx {
+  tooltipHealth?: TooltipHealthSettings | undefined;
   rng: Rng;
   item: ItemCtx;
   /** Minutes before monster loot decays (the balance row `drops.lootDecaySeconds`). */
@@ -186,7 +188,15 @@ export function playerCollision(room: Room, p: Player, ctx: CollideCtx, res: Col
       res.out.push(
         ...chatterOut(
           room,
-          radarText(p.name, { gold: p.char.gold, hp: v.hp, sp: v.sp }, ctx.rng),
+          radarText(
+            p.name,
+            {
+              gold: p.char.gold,
+              hp: ctx.tooltipHealth?.showPlayerTooltipHp ? v.hp : null,
+              sp: v.sp,
+            },
+            ctx.rng,
+          ),
           p.name,
         ),
       );
@@ -476,7 +486,7 @@ export function monsterHits(room: Room, ctx: CollideCtx, res: CollideOut): void 
       }
       const P = fx.power;
       const r = ctx.rng;
-      if (lingoContains(mem, "Radar-5")) {
+      if (lingoContains(mem, "Radar-5") && sharesSlotHp(ctx.tooltipHealth, room, m.name)) {
         // Every client that sees it adds the line to chat: everyone here.
         for (const o of room.players) {
           tell(res.out, o, `The ${m.name} has ${m.hp} hit points.`);

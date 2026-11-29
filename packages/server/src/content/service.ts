@@ -580,6 +580,12 @@ export function clientCopyOf(data: ContentData): ClientCopy {
       copy[id] = data[id];
     }
   }
+  // Live HP and species HP are shared through the room's tooltip settings.
+  copy.monsters = {
+    ...data.monsters,
+    monsters: data.monsters.monsters.map((monster) => ({ ...monster, hp: 1 })),
+    generic: { ...data.monsters.generic, hp: 1 },
+  };
   const body = JSON.stringify(copy);
   // The format is part of the identity: a deploy that changes only the format names a new file,
   // so no client reads a cached file in the old format.

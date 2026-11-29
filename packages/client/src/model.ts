@@ -51,6 +51,7 @@ import {
   stepOffsetPx,
   swingBlocked,
   swingCooldowns,
+  type TooltipHealth,
   tickAttackTimers,
   tickSpriteTimers,
   type VitalsView,
@@ -192,6 +193,8 @@ export interface Model {
    */
   slotNames: (string | null)[];
   vitals: VitalsView | null;
+  playerTooltipHealth: Map<string, TooltipHealth>;
+  monsterTooltipHealth: Map<number, { name: string; health: TooltipHealth }>;
   effects: Effect[];
   floaties: Floatie[];
   /** Sounds to play this frame, with their channels (the app drains it). */
@@ -251,6 +254,8 @@ export function createModel(): Model {
     monsters: new Map(),
     slotNames: [null, null, null, null],
     vitals: null,
+    playerTooltipHealth: new Map(),
+    monsterTooltipHealth: new Map(),
     effects: [],
     floaties: [],
     sounds: [],
@@ -328,6 +333,8 @@ export function applySnapshot(
 ): void {
   const timers = m.self?.timers ?? newAttackTimers();
   m.map = snap.map;
+  m.playerTooltipHealth.clear();
+  m.monsterTooltipHealth.clear();
   m.walk = footWalkGrid(snap.map.layers[0], snap.map.layers[1]);
   m.walkAir = airshipWalkGrid(snap.map.layers[1]);
   m.self = {
@@ -368,6 +375,12 @@ export function applySnapshot(
 export function applyDelta(m: Model, events: readonly DeltaEvent[]): void {
   for (const ev of events) {
     switch (ev.e) {
+      case "tooltipHealth":
+        m.playerTooltipHealth = new Map(ev.players.map(({ id, health }) => [id, health]));
+        m.monsterTooltipHealth = new Map(
+          ev.monsters.map(({ slot, name, health }) => [slot, { name, health }]),
+        );
+        break;
       case "enter":
         m.peers.set(ev.player.id, toPeer(ev.player));
         break;

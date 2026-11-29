@@ -862,6 +862,16 @@ Lengths of time are typed as time: a number and a unit, `s`, `m`, `h`, `d` or `w
 | `houseDecayTimeZone` | House decay time zone | `UTC` | Valid IANA time zone | Calendar time zone used for monthly house-decay checks. |
 | `npcChatter` | NPC chatter every | `2m 30s` | `10s`–`1h` | How often an NPC with `RND\|` lines in its NPC file, such as a God, says one of them; everyone on the map sees it. |
 
+### Tooltips
+
+| Key | Label | Default | Allowed / range | Effect |
+|---|---|---|---|---|
+| `showMonsterTooltipHp` | Monster HP bars | Off | On or off | Shares a monster's current and maximum HP with players on its map and shows a bar when they hover over it. |
+| `showNpcTooltipHp` | NPC HP bars | Off | On or off | Shares an NPC's current and maximum HP with players on its map and shows a bar when they hover over it. |
+| `showPlayerTooltipHp` | Player HP bars | Off | On or off | Shares a player's current and maximum HP with players on their map and shows a bar when they hover over the character. |
+
+Radar's HP reports follow the same three settings. Changes take effect during play.
+
 ### Chat and mail
 
 | Key | Label | Default | Allowed / range | Effect |

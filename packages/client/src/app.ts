@@ -1436,8 +1436,24 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       panel.tips.release(playfieldTip);
       return;
     }
-    const text = hoverText(model, playfield.pickAll(model, hoverAt.x, hoverAt.y), hoverAt);
-    panel.tips.showFor(playfieldTip, text, hoverClient.x, hoverClient.y);
+    const hits = playfield.pickAll(model, hoverAt.x, hoverAt.y);
+    const text = hoverText(model, hits, hoverAt);
+    const hit = hits[0];
+    const monsterHealth =
+      hit?.kind === "monster" ? model.monsterTooltipHealth.get(hit.slot) : undefined;
+    const health =
+      hit?.kind === "player"
+        ? model.playerTooltipHealth.get(hit.id)
+        : hit?.kind === "monster" && monsterHealth?.name === hit.name
+          ? monsterHealth.health
+          : undefined;
+    const label = text[0];
+    panel.tips.showFor(
+      playfieldTip,
+      health && label ? { label, health } : text,
+      hoverClient.x,
+      hoverClient.y,
+    );
   };
   // ---- screens -----------------------------------------------------------------------------
   const container = document.createElement("div");

@@ -172,7 +172,7 @@ describe("monster definitions compile into the tables (#31 stage 2)", () => {
     }
   });
 
-  test("the compile never changes the data it is given, and the client compiles the same store", () => {
+  test("the compile never changes the data it is given, and the client compiles the same monster rules with placeholder HP", () => {
     const d = withDefinitions([seed("Overlord"), { name: "Slime", skillCap: 3 }]);
     const before = structuredClone(d);
     compileDefinitions(d);
@@ -181,7 +181,12 @@ describe("monster definitions compile into the tables (#31 stage 2)", () => {
     const sent = JSON.parse(clientCopyOf(d).json) as { data: ContentData };
     const server = buildContentStore(d);
     const client = buildContentStore({ ...d, ...sent.data } as ContentData);
-    expect(client.monsters).toEqual(server.monsters);
+    expect(client.monsters).toEqual({
+      ...server.monsters,
+      monsters: server.monsters.monsters.map((monster) => ({ ...monster, hp: 1 })),
+      generic: { ...server.monsters.generic, hp: 1 },
+    });
+    expect(server.monster("Slime")?.hp).toBe(14);
   });
 });
 

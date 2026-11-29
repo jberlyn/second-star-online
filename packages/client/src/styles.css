@@ -3226,6 +3226,14 @@ body {
   image-rendering: pixelated;
   pointer-events: none;
 }
+.menu-layer .hover-tip .hover-tip-hp {
+  display: block;
+  width: 100%;
+  min-width: 48px;
+  height: 5px;
+  margin: 2px 0;
+  accent-color: #e34c55;
+}
 /* Subtle bound hotkey hint on panel tab tooltips. */
 .menu-layer .hover-tip .hover-tip-key {
   margin-left: 5px;

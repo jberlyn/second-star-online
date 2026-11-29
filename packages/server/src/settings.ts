@@ -44,6 +44,7 @@ export type SettingForm =
  */
 export const SETTING_PAGES = [
   { id: "world", title: "Maps and places" },
+  { id: "tooltips", title: "Tooltips" },
   { id: "chat", title: "Chat and mail" },
   {
     id: "items",
@@ -113,6 +114,36 @@ export function secondsToTicks(seconds: number): number {
 }
 
 export const SETTINGS = {
+  showMonsterTooltipHp: def({
+    page: "tooltips",
+    label: "Monster HP bars",
+    form: { kind: "bool" },
+    schema: z.boolean(),
+    default: false,
+    tooltip:
+      "Share current and maximum HP for monsters on the same map and show it in their hover tips.",
+    source: "SSO addition. Classic defaults to off.",
+  }),
+  showNpcTooltipHp: def({
+    page: "tooltips",
+    label: "NPC HP bars",
+    form: { kind: "bool" },
+    schema: z.boolean(),
+    default: false,
+    tooltip:
+      "Share current and maximum HP for NPCs on the same map and show it in their hover tips.",
+    source: "SSO addition. Classic defaults to off.",
+  }),
+  showPlayerTooltipHp: def({
+    page: "tooltips",
+    label: "Player HP bars",
+    form: { kind: "bool" },
+    schema: z.boolean(),
+    default: false,
+    tooltip:
+      "Share current and maximum HP for players on the same map and show it in their hover tips.",
+    source: "SSO addition. Classic defaults to off.",
+  }),
   startPoint: def({
     page: "world",
     label: "Starting map",

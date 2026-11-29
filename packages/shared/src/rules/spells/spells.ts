@@ -828,14 +828,14 @@ export function bodySpellTicks(spell: { lasts?: number } | null | undefined): nu
 /** `runradar`: one of three lines by `random(3)`. */
 export function radarText(
   name: string,
-  v: { gold: number; hp: number; sp: number },
+  v: { gold: number; hp: number | null; sp: number },
   rng: Rng,
 ): string {
   const which = rng.random(3);
   if (which === 1) {
     return `*** ${name} is carrying ${v.gold} Gold.`;
   }
-  if (which === 2) {
+  if (which === 2 && v.hp !== null) {
     return `*** ${name} has ${v.hp} Hit Points.`;
   }
   return `*** ${name} has ${v.sp} Spell Points.`;

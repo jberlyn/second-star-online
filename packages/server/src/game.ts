@@ -1133,6 +1133,7 @@ export function createGame(deps: GameDeps): Game {
     minute,
     now: nowMs,
     npcChatterSeconds: settings.npcChatter,
+    tooltipHealth: settings,
     portalTargets: settings.portalTargets,
     hazardMap: settings.hazardMap && canonicalMapName(settings.hazardMap),
     bellMap: settings.bellMap && canonicalMapName(settings.bellMap),
@@ -1549,6 +1550,7 @@ export function createGame(deps: GameDeps): Game {
     Object.assign(tickDeps, {
       fallbackPoint: settings.fallbackPoint,
       npcChatterSeconds: settings.npcChatter,
+      tooltipHealth: settings,
       portalTargets: settings.portalTargets,
       hazardMap: settings.hazardMap && canonicalMapName(settings.hazardMap),
       bellMap: settings.bellMap && canonicalMapName(settings.bellMap),

@@ -44,6 +44,7 @@ import {
   skillsByKey,
   sunkText,
   TICK_HZ,
+  type TooltipHealthEvent,
   tickAttackTimers,
   tickSpriteTimers,
   USE_TEXT,
@@ -68,7 +69,8 @@ import { moverPass, tickPauses, walkTick } from "../monsters/ai.ts";
 import { monsterAttack } from "../monsters/attack.ts";
 import { chatterOut, chatterTick } from "../monsters/npc.ts";
 import { monsterView } from "../monsters/slots.ts";
-import { spawnPass } from "../monsters/spawn.ts";
+import { spawnHp, spawnPass } from "../monsters/spawn.ts";
+import { sharesSlotHp, type TooltipHealthSettings } from "../monsters/tooltip-health.ts";
 import {
   advancePlayer,
   type EdgeCrossing,
@@ -126,6 +128,7 @@ import {
 } from "./world.ts";
 
 export interface TickDeps {
+  tooltipHealth?: TooltipHealthSettings | undefined;
   /** Finds a map by its `x<mx>y<my>` name, or null when there is none. */
   loadMap(name: string): WorldMap | null;
   /** Finds a map by id (the stored respawn point), or null. */
@@ -217,6 +220,7 @@ export function tick(world: World, deps: TickDeps): TickResult {
   const itemCtx: ItemCtx = { world, rng, now: deps.now?.() ?? 0 };
 
   const collideCtx: CollideCtx = {
+    tooltipHealth: deps.tooltipHealth,
     rng,
     item: itemCtx,
     lootDecayMinutes: deps.lootDecayMinutes ?? lootDecaySeconds() / 60,
@@ -639,8 +643,35 @@ export function tick(world: World, deps: TickDeps): TickResult {
     if (slotEvent || (world.tickNo % SLOT_SAVE_TICKS === 0 && map.slots.some((s) => s.dirty))) {
       slotSaves.add(map);
     }
+    const health: TooltipHealthEvent = {
+      e: "tooltipHealth",
+      players: deps.tooltipHealth?.showPlayerTooltipHp
+        ? room.players.map(({ id, char: { vitals } }) => ({
+            id,
+            health: { hp: vitals.hp, max: vitals.hpMax },
+          }))
+        : [],
+      monsters:
+        deps.tooltipHealth?.showMonsterTooltipHp || deps.tooltipHealth?.showNpcTooltipHp
+          ? map.slots.flatMap(({ slot, live }) =>
+              live && sharesSlotHp(deps.tooltipHealth, room, live.name)
+                ? [{ slot, name: live.name, health: { hp: live.hp, max: spawnHp(live.name) } }]
+                : [],
+            )
+          : [],
+    };
+    const healthKey =
+      health.players.length || health.monsters.length ? JSON.stringify(health) : undefined;
     for (const member of room.players) {
       const mine = events.filter((e) => e.except !== member.id).map((e) => e.ev);
+      if (member.lastTooltipHealth !== healthKey) {
+        mine.push(health);
+        if (healthKey === undefined) {
+          delete member.lastTooltipHealth;
+        } else {
+          member.lastTooltipHealth = healthKey;
+        }
+      }
       if (mine.length > 0) {
         out.push({ to: member.id, msg: { t: "delta", events: mine } });
       }

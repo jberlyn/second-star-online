@@ -14,6 +14,8 @@
  * bottom. Only a mouse shows it: a touch has no hover, and its tap must not leave a box behind.
  */
 
+import type { TooltipHealth } from "@secondstaronline/shared";
+
 const STAGE_W = 800;
 const STAGE_H = 600;
 /** The tip's top-left corner from the pointer's tip: level with it, below the arrow. */
@@ -26,6 +28,7 @@ const TIP_FLIP_GAP = 2;
 export interface KeyedTip {
   label: string;
   shortcut?: string;
+  health?: TooltipHealth;
 }
 
 /** A tip's text: one line, a keyed line, or a list of lines; null or empty shows nothing. */
@@ -96,6 +99,20 @@ export function createHoverTips(layer: HTMLElement, frame: string): HoverTips {
   let shown = "";
   const render = (value: Exclude<TipText, null>) => {
     if (isKeyedTip(value)) {
+      if (value.health) {
+        const { hp, max } = value.health;
+        const key = `hp:${value.label}\u0000${hp}/${max}`;
+        if (key !== shown) {
+          shown = key;
+          const bar = document.createElement("progress");
+          bar.className = "hover-tip-hp";
+          bar.max = Math.max(1, max);
+          bar.value = max > 0 ? Math.max(0, hp) : 1;
+          bar.setAttribute("aria-label", `${hp} of ${max} HP`);
+          tip.replaceChildren(document.createTextNode(value.label), bar);
+        }
+        return;
+      }
       const shortcut = value.shortcut?.trim() ?? "";
       const key = shortcut ? `k:${value.label}\u0000${shortcut}` : value.label;
       if (key === shown) {

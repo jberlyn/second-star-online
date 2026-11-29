@@ -253,6 +253,7 @@ export function applySave(
  * so even when it started after the map was last told (the client keeps its key lock by it).
  */
 export function refreshSnapshot(p: Player, m: WorldMap, all: readonly Player[]) {
+  delete p.lastTooltipHealth;
   const { crafting: _shown, ...view } = playerView(p);
   const you: PlayerView = craftingInPlace(p) ? { ...view, crafting: true } : view;
   return {

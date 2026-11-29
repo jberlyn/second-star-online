@@ -29,12 +29,12 @@ An entry uses this shape; `Pinned by` is optional:
 
 | Section | Entries |
 |---|---:|
-| [Design changes](#design-changes) | 89 |
+| [Design changes](#design-changes) | 90 |
 | [Fixed bugs](#fixed-bugs) | 303 |
 | [Kept on purpose](#kept-on-purpose) | 12 |
 | [Server authority and exploits](#server-authority-and-exploits) | 140 |
 | [Not in SSO](#not-in-sso) | 39 |
-| **Total** | **583** |
+| **Total** | **584** |
 
 By system (the code folder that holds the change):
 
@@ -716,6 +716,15 @@ Deliberate changes to how the game plays, what it contains, or where it runs.
 - **Why:** Gold is something you carry and spend from the bag, and the level is the stat players most want to see.
 - **In the code:** `packages/client/src/ui/panel.ts` (`createPanel`, `setLevel`, `GOLD_ROW`); `packages/shared/src/rules/inventory/paperdoll.ts` (`portraitLayers`); `packages/client/src/styles.css` (`.gold-row`)
 - **Pinned by:** `design change: gold sits in a row under the bag on Inventory, centred on the equipment, and clicking it opens the gold dialog`; `the SmallGold picture is drawn from the bag's own item art, not the large pile`; `the bag keeps 1.6's rows, and the gold row fits between the full bag and the equipment`; `design change: Level sits above Strength in Gold's old row, on the value and label columns` (packages/client/tests/panel.test.ts); `design change: the Level row's head is the hairstyle or equipped helmet` (packages/shared/tests/inventory/inventory.test.ts)
+
+#### Optional HP bars in character hover tips
+- **Kind:** Other
+- **What you notice:** When the operator enables HP bars for a character type, hovering over it shows its current health as a bar.
+- **1.6:** Hovering showed a name. Radar could report HP in chat.
+- **SSO:** Server Settings → Tooltips independently enables HP bars for monsters, NPCs and players. Classic leaves all three off. The server sends current and maximum HP to players on the same map for enabled categories. Radar follows the same settings when reporting HP. The public content download carries placeholder species HP.
+- **Why:** Operators can show health without requiring every world to publish it.
+- **In the code:** `packages/server/src/settings.ts`, `packages/server/src/systems/world/tick.ts`, `packages/server/src/systems/spells/collide.ts`, `packages/client/src/ui/hovertip.ts`
+- **Pinned by:** `design change: room HP is sent and cleared independently for each tooltip setting` and `design change: Radar only reports player HP when player HP sharing is enabled` (packages/server/tests/spells.test.ts), and `design change: a hovered character's HP bar updates and clears with server disclosure` (packages/client/tests/hover-tips.test.ts).
 
 #### Hover tips name tabs, items, players, NPCs, monsters, ground items, and the trees, rocks and crops you gather
 - **Kind:** Other

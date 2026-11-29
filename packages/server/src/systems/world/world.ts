@@ -318,6 +318,8 @@ export interface CharacterState {
 export type Editing = "controlPanel";
 
 export interface Player {
+  /** Last room HP payload sent since the client drew a fresh snapshot. */
+  lastTooltipHealth?: string;
   id: string;
   accountId: string;
   name: string;
@@ -1392,6 +1394,7 @@ export function enterRoom(world: World, p: Player): Outgoing[] {
   }
   p.lastSent = selfState(p);
   p.forceYou = false;
+  delete p.lastTooltipHealth;
   out.push({
     to: p.id,
     msg: {

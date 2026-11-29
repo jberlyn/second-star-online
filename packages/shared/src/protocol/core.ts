@@ -225,7 +225,19 @@ export interface SelfState {
  */
 export type SwingSound = string | null;
 
+export interface TooltipHealth {
+  hp: number;
+  max: number;
+}
+
+export type TooltipHealthEvent = {
+  e: "tooltipHealth";
+  players: { id: string; health: TooltipHealth }[];
+  monsters: { slot: number; name: string; health: TooltipHealth }[];
+};
+
 export type DeltaEvent =
+  | TooltipHealthEvent
   | { e: "enter"; player: PlayerView }
   | { e: "leave"; id: string }
   | {
