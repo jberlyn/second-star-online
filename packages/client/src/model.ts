@@ -28,7 +28,6 @@ import {
   type EquipView,
   type Facing,
   type FxSprite,
-  footWalkGrid,
   type GroundView,
   type InventoryView,
   isArenaTile,
@@ -38,6 +37,7 @@ import {
   type MapView,
   MONSTER_STEP_FRAMES,
   type MonsterView,
+  mapWalkGrid,
   monsterSpriteTile,
   NO_EQUIPMENT,
   newAttackTimers,
@@ -335,7 +335,7 @@ export function applySnapshot(
   m.map = snap.map;
   m.playerTooltipHealth.clear();
   m.monsterTooltipHealth.clear();
-  m.walk = footWalkGrid(snap.map.layers[0], snap.map.layers[1]);
+  m.walk = mapWalkGrid(snap.map.layers[0], snap.map.layers[1], snap.map.walkOverrides);
   m.walkAir = airshipWalkGrid(snap.map.layers[1]);
   m.self = {
     id: snap.you.id,
@@ -509,7 +509,7 @@ export function applyDelta(m: Model, events: readonly DeltaEvent[]): void {
         if (m.map && next && layer >= 0 && layer < 4) {
           m.map.layers[layer] = next;
           if (layer < 2) {
-            m.walk = footWalkGrid(m.map.layers[0], m.map.layers[1]);
+            m.walk = mapWalkGrid(m.map.layers[0], m.map.layers[1], m.map.walkOverrides);
             m.walkAir = airshipWalkGrid(m.map.layers[1]);
           }
           m.tileChanges.push({ x: ev.x, y: ev.y });

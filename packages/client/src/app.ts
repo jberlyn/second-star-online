@@ -13,7 +13,6 @@ import {
   type ContentStore,
   classWindowOn,
   type Dir,
-  footWalkGrid,
   groundTipName,
   hasContent,
   hidesName,
@@ -23,6 +22,7 @@ import {
   type KeyAction,
   localSyncPatch,
   logchatFile,
+  mapWalkGrid,
   mergePlayerPrefs,
   monsterLabel,
   newsIsNew,
@@ -1626,7 +1626,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     // and the ground items again after it.
     installed: () => {
       if (model.map) {
-        model.walk = footWalkGrid(model.map.layers[0], model.map.layers[1]);
+        model.walk = mapWalkGrid(model.map.layers[0], model.map.layers[1], model.map.walkOverrides);
         model.walkAir = airshipWalkGrid(model.map.layers[1]);
       }
     },
