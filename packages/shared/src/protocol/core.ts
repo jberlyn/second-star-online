@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 import type { MapFog } from "../rules/admin/worldedit.ts";
+import type { WalkOverride } from "../rules/core/walk.ts";
 import { NAME_MAX } from "../rules/progression/creation.ts";
 import type { HungerView } from "../rules/progression/progression.ts";
 import { seq } from "./fields.ts";
@@ -201,6 +202,11 @@ export interface MapView {
    * to predict the attack lock.
    */
   noFight?: true;
+  /**
+   * Cells forced walkable or blocked on foot whatever their tiles say. The client builds its walk
+   * grid from the layers and these with `mapWalkGrid`, as the server does. Absent: none.
+   */
+  walkOverrides?: WalkOverride[];
 }
 
 /** Your own authoritative state. `n` counts your steps since the last snapshot. */

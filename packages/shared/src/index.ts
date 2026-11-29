@@ -104,11 +104,21 @@ export * from "./rules/core/timelength.ts";
 export {
   AIRSHIP_BLOCK,
   airshipWalkGrid,
+  applyWalkOverrides,
   footBlocked,
   footWalkGrid,
   isWalkable,
   isWhitelisted,
+  mapWalkGrid,
+  sortWalkOverrides,
+  WALK_OVERRIDES_MAX,
   WALK_WHITELIST,
+  type WalkBrush,
+  type WalkOverride,
+  walkOverrideAt,
+  walkOverridesError,
+  withoutWalkOverrides,
+  withWalkOverride,
 } from "./rules/core/walk.ts";
 export * from "./rules/crafting/craft.ts";
 export {

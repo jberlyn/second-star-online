@@ -25,7 +25,7 @@
     "packages/data": {
       "name": "@secondstaronline/data",
       "version": "1.0.0",
-      "devDependencies": {
+      "dependencies": {
         "zod": "^4.6.7",
       },
     },

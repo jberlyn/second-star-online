@@ -17,7 +17,7 @@ import { content, onContent } from "../../content/store.ts";
 import { lingoWord } from "../core/lingo.ts";
 import { houseMapName, mapName } from "../core/maps.ts";
 import { TILE_DEFAULTS } from "../core/tiles.ts";
-import { isWhitelisted } from "../core/walk.ts";
+import { isWhitelisted, type WalkOverride, walkOverridesError } from "../core/walk.ts";
 import { factionByKey, factionKeyOf, sameFaction } from "../social/factions.ts";
 
 /**
@@ -95,6 +95,11 @@ export interface EditorMap {
   mobs: [EditorMob | null, EditorMob | null, EditorMob | null, EditorMob | null];
   /** At most `EDITOR_ITEM_SLOTS`. */
   items: EditorItem[];
+  /**
+   * Cells forced walkable or blocked on foot whatever their tiles say (`mapWalkGrid`), row by row.
+   * Absent or empty: every cell follows the tile rules.
+   */
+  walkOverrides?: WalkOverride[];
 }
 
 /**
@@ -495,7 +500,7 @@ export function editorMapError(m: EditorMap, itemOk: (name: string) => boolean):
       return "A placed item is not a known item or not on the map.";
     }
   }
-  return null;
+  return walkOverridesError(m.walkOverrides ?? []);
 }
 
 /** The four text fields of an exit panel: map x, map y, tile x, tile y. */

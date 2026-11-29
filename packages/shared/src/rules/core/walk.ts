@@ -101,3 +101,131 @@ export function airshipWalkGrid(layer2: readonly string[]): boolean[][] {
   }
   return grid;
 }
+
+/**
+ * A per-map walkability override: the cell (x, y) is walkable on foot (`walk: true`) or blocked
+ * (`walk: false`) whatever its tile codes say. A cell with no override follows the tile rules. A
+ * map stores only its overridden cells. Overrides apply to movement on foot (players and monsters,
+ * and the points a player is put on); vehicles and what flies (spells, arrows, cannon shot) keep
+ * their tile rules.
+ */
+export interface WalkOverride {
+  x: number;
+  y: number;
+  walk: boolean;
+}
+
+/** What a walkability brush does to a cell: force it blocked, force it walkable, or clear it. */
+export type WalkBrush = "block" | "walk" | "clear";
+
+/**
+ * `grid` with `overrides` applied: a new grid, `grid` unchanged. An override off the map is
+ * ignored (a saved list never holds one: `walkOverridesError`).
+ */
+export function applyWalkOverrides(
+  grid: readonly (readonly boolean[])[],
+  overrides: readonly WalkOverride[] | undefined,
+): boolean[][] {
+  const out = grid.map((row) => [...row]);
+  for (const o of overrides ?? []) {
+    const row = out[o.y - 1];
+    if (row && o.x >= 1 && o.x <= MAP_WIDTH) {
+      row[o.x - 1] = o.walk;
+    }
+  }
+  return out;
+}
+
+/**
+ * The grid a walker actually walks on: the on-foot tile rules (`footWalkGrid`) with the map's
+ * overrides on top. The server and the client's movement prediction both build their walk grid
+ * with this, so they never disagree. Placed items that block (doors, platforms) are checked on top
+ * of it, as before.
+ */
+export function mapWalkGrid(
+  layer1: readonly string[],
+  layer2: readonly string[],
+  overrides?: readonly WalkOverride[],
+  whitelist: string = WALK_WHITELIST,
+): boolean[][] {
+  const grid = footWalkGrid(layer1, layer2, whitelist);
+  return overrides && overrides.length > 0 ? applyWalkOverrides(grid, overrides) : grid;
+}
+
+/** The most overrides a map holds: one per cell. */
+export const WALK_OVERRIDES_MAX = MAP_WIDTH * MAP_HEIGHT;
+
+/**
+ * Why an override list cannot be saved, or null: every cell must be on the map (1-17 across, 1-12
+ * down, whole numbers) and named once.
+ */
+export function walkOverridesError(list: readonly WalkOverride[]): string | null {
+  if (list.length > WALK_OVERRIDES_MAX) {
+    return `At most ${WALK_OVERRIDES_MAX} walkability overrides.`;
+  }
+  const seen = new Set<number>();
+  for (const o of list) {
+    if (
+      !Number.isInteger(o.x) ||
+      !Number.isInteger(o.y) ||
+      o.x < 1 ||
+      o.x > MAP_WIDTH ||
+      o.y < 1 ||
+      o.y > MAP_HEIGHT
+    ) {
+      return `A walkability override at (${o.x}, ${o.y}) is not on the map.`;
+    }
+    if (typeof o.walk !== "boolean") {
+      return `The walkability override at (${o.x}, ${o.y}) is neither walk nor block.`;
+    }
+    const key = o.y * 100 + o.x;
+    if (seen.has(key)) {
+      return `(${o.x}, ${o.y}) has two walkability overrides.`;
+    }
+    seen.add(key);
+  }
+  return null;
+}
+
+/** The override list in its saved order (row by row, left to right), copied. */
+export function sortWalkOverrides(list: readonly WalkOverride[]): WalkOverride[] {
+  return list.map((o) => ({ x: o.x, y: o.y, walk: o.walk })).sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/** The override at (x, y), or undefined. */
+export function walkOverrideAt(
+  list: readonly WalkOverride[] | undefined,
+  x: number,
+  y: number,
+): WalkOverride | undefined {
+  return list?.find((o) => o.x === x && o.y === y);
+}
+
+/**
+ * `list` with one cell brushed: `block` and `walk` set its override, `clear` takes it away (back to
+ * the tile rule). Returns a new sorted list; a cell off the map changes nothing.
+ */
+export function withWalkOverride(
+  list: readonly WalkOverride[] | undefined,
+  x: number,
+  y: number,
+  brush: WalkBrush,
+): WalkOverride[] {
+  const rest = (list ?? []).filter((o) => !(o.x === x && o.y === y));
+  if (x < 1 || x > MAP_WIDTH || y < 1 || y > MAP_HEIGHT) {
+    return sortWalkOverrides(list ?? []);
+  }
+  return sortWalkOverrides(brush === "clear" ? rest : [...rest, { x, y, walk: brush === "walk" }]);
+}
+
+/**
+ * `list` without the overrides on `cells` (a house or guild hall's footprint, whose walls and doors
+ * then behave as their tiles say).
+ */
+export function withoutWalkOverrides(
+  list: readonly WalkOverride[],
+  cells: readonly { x: number; y: number }[],
+): WalkOverride[] {
+  const drop = new Set(cells.map((c) => c.y * 100 + c.x));
+  return list.filter((o) => !drop.has(o.y * 100 + o.x)).map((o) => ({ ...o }));
+}

@@ -24,6 +24,7 @@ import {
   HEADER_MAX,
   SIGN_MAX,
 } from "../rules/admin/worldedit.ts";
+import { WALK_OVERRIDES_MAX } from "../rules/core/walk.ts";
 import { tileX, tileY } from "./fields.ts";
 
 /** Grid positions: 1.6 maps were named by any integer pair (`x0y-1` exists). */
@@ -81,6 +82,11 @@ export const editorMapSchema = z.strictObject({
     placedMob.nullable(),
   ]),
   items: z.array(placed).max(EDITOR_ITEM_SLOTS),
+  /** Cells forced walkable or blocked on foot; duplicates are refused by `editorMapError`. */
+  walkOverrides: z
+    .array(z.strictObject({ x: tileX, y: tileY, walk: z.boolean() }))
+    .max(WALK_OVERRIDES_MAX)
+    .optional(),
 });
 
 // ---- the Control Panel's World page (issue #33) ----
