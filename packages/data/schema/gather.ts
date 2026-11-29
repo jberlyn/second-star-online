@@ -254,6 +254,17 @@ export const gatherDataSchema = z
     yields: z.record(z.string().min(1), yieldTableSchema),
   })
   .superRefine((data, ctx) => {
+    // A fallback is found only with no crystal roll: kept beside one, it would never drop.
+    for (const [name, t] of Object.entries(data.yields)) {
+      if (t.kind === "ore" && t.fallback !== undefined && t.crystals !== false) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["yields", name, "fallback"],
+          message:
+            "a strike falls back on this only with no crystals: turn crystals off, or leave it out",
+        });
+      }
+    }
     data.gathering.fishing?.catches.forEach((c, i) => {
       if (c.below !== undefined && c.below <= c.from) {
         ctx.addIssue({

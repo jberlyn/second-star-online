@@ -285,6 +285,19 @@ describe("gathering's optional sections", () => {
   const issues = (d: unknown) =>
     gatherDataSchema.safeParse(d).error?.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
 
+  test("an ore table's fallback stands only with its crystals off", () => {
+    const yields = (t: unknown) => ({ ...gather, yields: { ...gather.yields, Chunks: t } });
+    expect(
+      issues(yields({ kind: "ore", crystals: false, fallback: "Chunk of Coal" })),
+    ).toBeUndefined();
+    expect(issues(yields({ kind: "ore", fallback: "Chunk of Coal" }))).toEqual([
+      "yields.Chunks.fallback: a strike falls back on this only with no crystals: turn crystals off, or leave it out",
+    ]);
+    expect(issues(yields({ kind: "ore", crystals: true, fallback: "Chunk of Coal" }))).toHaveLength(
+      1,
+    );
+  });
+
   test("an ore table needs the mining section, a treasure node the treasure section", () => {
     expect(issues(gather)).toBeUndefined();
     const { mining: _m, ...noMining } = gather.gathering;

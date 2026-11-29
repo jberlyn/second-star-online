@@ -1708,7 +1708,10 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
             ),
             check("gathering-yield-crystals", t.crystals !== false, "Finds crystals", (on) => {
               if (on) {
+                // A fallback is found only with no crystals: it goes with them, so none is saved.
                 delete t.crystals;
+                delete t.fallback;
+                fallback.value = "";
               } else {
                 t.crystals = false;
               }

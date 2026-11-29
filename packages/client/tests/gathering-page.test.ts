@@ -227,6 +227,41 @@ describe("the Gathering page", () => {
   });
 });
 
+describe("an ore table's crystals and fallback", () => {
+  test("ticking Finds crystals again clears the fallback, so none is saved", () => {
+    const sent: GatheringChange[] = [];
+    let seq = 0;
+    const p = createGatheringPage({
+      view: (s) => {
+        seq = s;
+      },
+      set: (s, c) => {
+        seq = s;
+        sent.push(c);
+      },
+      openContent: () => {},
+      openSkill: () => {},
+    });
+    document.body.append(p.el);
+    p.onShow();
+    const view = VIEW();
+    const ore = { kind: "ore" as const, crystals: false, fallback: "Logs" };
+    view.nodes[0] = { ...(view.nodes[0] as (typeof view.nodes)[0]), yield: ore };
+    p.receive({ t: "contentGathering", seq, view });
+    q<HTMLButtonElement>(p.el, "[data-action='gathering-open-node']").click();
+    const fallback = q<HTMLInputElement>(p.el, "[data-action='gathering-yield-fallback']");
+    expect(fallback.value).toBe("Logs");
+    const crystals = q<HTMLInputElement>(p.el, "[data-action='gathering-yield-crystals']");
+    crystals.checked = true;
+    crystals.dispatchEvent(new Event("change"));
+    expect(fallback.value).toBe("");
+    expect(fallback.disabled).toBe(true);
+    q<HTMLButtonElement>(p.el, "[data-action='gathering-save']").click();
+    const last = sent.at(-1) as { data: { yieldTable: Record<string, unknown> } };
+    expect(last.data.yieldTable).toEqual({ kind: "ore" });
+  });
+});
+
 describe("fishing's catches and training", () => {
   test("a catch pool's fish, ranges, weights and XP are edited, previewed and saved", () => {
     const { p, sent } = page();
