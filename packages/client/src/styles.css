@@ -4585,6 +4585,12 @@ body {
 .title-credits .title-credit {
   white-space: nowrap;
 }
+/* A credit too wide for the footer even at its least size wraps (ui/screens.ts fitCredit). */
+.title-credits .title-credit.title-credit-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 10px;
+}
 /* A world's own title picture: it covers the stage, centred (its edges cropped rather than
    stretched), and the choices and credits are shadowed so they read over any picture. */
 .title-backdrop.title-backdrop-own {

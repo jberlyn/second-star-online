@@ -67,13 +67,65 @@ function label(cls: string, text: string): HTMLDivElement {
  * The title footer that stands where the original's unFun Games credits (Internal #250) were: the
  * world's credit lines (`bindings.json` `game.credits`; Classic's credit 1.6), none when it gives none.
  */
-function credits(): HTMLElement {
+function credits(measure: CreditMeasure = canvasCreditMeasure()): HTMLElement {
   const d = document.createElement("div");
   d.className = "title-credits";
   for (const text of gameCredits()) {
-    d.append(label("title-credit", text));
+    const line = label("title-credit", text);
+    const fit = fitCredit(text, measure);
+    if (fit.px !== null) {
+      line.style.fontSize = `${fit.px}px`;
+    }
+    line.classList.toggle("title-credit-wrap", fit.wrap);
+    d.append(line);
   }
   return d;
+}
+
+/** The credit footer: centred on the stage (x 400) and as wide as the stage less 16 px a side. */
+export const CREDITS_BOX = { x: 16, y: 540, w: 768, h: 40 } as const;
+export const CREDIT_FONT_PX = 13;
+export const CREDIT_MIN_FONT_PX = 8;
+
+/** A credit line's width in px at a font size, in the footer's font. */
+export type CreditMeasure = (text: string, px: number) => number;
+
+/**
+ * How a credit line fits the footer: its own 13 px when it fits on one line (every Classic line),
+ * else the largest size down to 8 px that does (`px`); failing that 8 px, wrapping (`wrap`).
+ */
+export function fitCredit(
+  text: string,
+  measure: CreditMeasure,
+): { px: number | null; wrap: boolean } {
+  if (measure(text, CREDIT_FONT_PX) <= CREDITS_BOX.w) {
+    return { px: null, wrap: false };
+  }
+  for (let px = CREDIT_FONT_PX - 1; px >= CREDIT_MIN_FONT_PX; px--) {
+    if (measure(text, px) <= CREDITS_BOX.w) {
+      return { px, wrap: false };
+    }
+  }
+  return { px: CREDIT_MIN_FONT_PX, wrap: true };
+}
+
+/** Measures in the footer's font with a canvas; a rough guess where there is none (tests). */
+function canvasCreditMeasure(): CreditMeasure {
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = document.createElement("canvas").getContext("2d");
+  } catch {
+    ctx = null;
+  }
+  return (text, px) => {
+    // `letter-spacing: 0.03em` after every letter.
+    const spacing = [...text].length * px * 0.03;
+    if (!ctx) {
+      return [...text].length * px * 0.55 + spacing;
+    }
+    ctx.font = `italic ${px}px "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", Georgia, serif`;
+    return ctx.measureText(text).width + spacing;
+  };
 }
 
 /**
@@ -122,24 +174,14 @@ export function titleScreen(
   backdrop.className = "title-backdrop";
   backdrop.setAttribute("role", "img");
   backdrop.setAttribute("aria-label", gameName());
-  const load = titleOption(
-    "Load Character",
-    "load",
-    "title-load-character",
-    () => {
-      go.sound(SOUND.click);
-      go.load();
-    },
-  );
-  const create = titleOption(
-    "New Character",
-    "new",
-    "title-new-character",
-    () => {
-      go.sound(SOUND.newCharacter);
-      go.create();
-    },
-  );
+  const load = titleOption("Load Character", "load", "title-load-character", () => {
+    go.sound(SOUND.click);
+    go.load();
+  });
+  const create = titleOption("New Character", "new", "title-new-character", () => {
+    go.sound(SOUND.newCharacter);
+    go.create();
+  });
   const footer = credits();
   if (picture) {
     const img = new Image();
@@ -156,7 +198,7 @@ export function titleScreen(
     { el: backdrop, x: 0, y: 0, w: 800, h: 600, z: 1 },
     { el: load, x: 240, y: 341.5, w: 320, h: 46, z: 20 },
     { el: create, x: 240, y: 394, w: 320, h: 46, z: 20 },
-    { el: footer, x: 200, y: 540, w: 400, h: 40, z: 2 },
+    { el: footer, ...CREDITS_BOX, z: 2 },
   ];
   return {
     items,

@@ -96,9 +96,9 @@ export const GAME_CREDIT_LINES_MAX = 3;
  *   created. You can now play {name}!".
  */
 export const gameBindingSchema = z.strictObject({
-  name: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(60),
   credits: z.array(z.string().max(80)).max(GAME_CREDIT_LINES_MAX).optional(),
-  created: z.string().min(1).max(200).optional(),
+  created: z.string().trim().min(1).max(200).optional(),
 });
 
 export const bindingsDataSchema = z.strictObject({

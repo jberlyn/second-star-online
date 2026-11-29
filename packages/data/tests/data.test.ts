@@ -788,6 +788,14 @@ describe("monsters, NPCs and tiles", () => {
     expect(bindingsDataSchema.safeParse({ ...b, skills: {} }).success).toBe(true);
   });
 
+  test("the game's name and created message refuse whitespace alone", () => {
+    const b = classicData.bindings;
+    const ok = (game: unknown) => bindingsDataSchema.safeParse({ ...b, game }).success;
+    expect(ok({ name: "Moonfall", created: "Made!" })).toBe(true);
+    expect(ok({ name: "   " })).toBe(false);
+    expect(ok({ name: "Moonfall", created: " \t " })).toBe(false);
+  });
+
   test("Classic binds 1.6's currency, start, cannon ammo and bodies", () => {
     const b = classicData.bindings;
     expect(b.currency).toEqual({ item: "Gold" });

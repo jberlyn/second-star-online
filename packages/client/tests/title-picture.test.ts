@@ -10,7 +10,7 @@ import { classicData } from "@secondstaronline/data/classic";
 import { buildContentStore, type ContentData, installContent } from "@secondstaronline/shared";
 
 import type { Assets } from "../src/assets.ts";
-import { titlePictureUrl, titleScreen } from "../src/ui/screens.ts";
+import { CREDITS_BOX, fitCredit, titlePictureUrl, titleScreen } from "../src/ui/screens.ts";
 
 function assets(screens?: Record<string, string>): Assets {
   return {
@@ -111,5 +111,28 @@ describe("the title picture", () => {
 
   test("a name that is not its own entry is never a picture", () => {
     expect(titlePictureUrl(assets({}))).toBeNull();
+  });
+});
+
+describe("the credit lines fit the stage", () => {
+  /** A font whose every letter is `w` px wide at 13 px, in proportion at other sizes. */
+  const mono = (w: number) => (text: string, px: number) => [...text].length * w * (px / 13);
+
+  test("Classic's lines keep their 13 px, centred on the stage as before", () => {
+    const { credits } = title(assets());
+    for (const line of credits.querySelectorAll<HTMLElement>(".title-credit")) {
+      expect(line.style.fontSize).toBe("");
+      expect(line.classList.contains("title-credit-wrap")).toBe(false);
+    }
+    // The footer is centred where it always was (x 400), only wider.
+    expect(CREDITS_BOX.x + CREDITS_BOX.w / 2).toBe(400);
+    expect(CREDITS_BOX.x + CREDITS_BOX.w).toBeLessThanOrEqual(800);
+  });
+
+  test("a line too wide for the stage gets smaller, and wraps only past the least size", () => {
+    const line = "W".repeat(80);
+    expect(fitCredit(line, mono(9))).toEqual({ px: null, wrap: false }); // 720 px fits
+    expect(fitCredit(line, mono(12))).toEqual({ px: 10, wrap: false }); // 960 px: 10 px fits
+    expect(fitCredit(line, mono(20))).toEqual({ px: 8, wrap: true }); // too wide even at 8 px
   });
 });
