@@ -12,7 +12,6 @@
  * Only `admin` ground items are the editor's: in 1.6 the save rewrote the whole item file.
  */
 import {
-  airshipWalkGrid,
   blankMap,
   can,
   canOpenControlPanel,
@@ -21,7 +20,6 @@ import {
   type EditorMob,
   editorMapError,
   editorMobName,
-  footWalkGrid,
   hasBehaviour,
   mapName,
   type PlayerView,
@@ -44,6 +42,7 @@ import {
   type Player,
   playerView,
   selfState,
+  setWalkOverrides,
   type World,
   type WorldMap,
 } from "../world/world.ts";
@@ -75,6 +74,10 @@ export function editorView(m: WorldMap, mx: number, my: number): EditorMap {
     items: m.ground
       .filter((g) => g.kind === "admin")
       .map((g) => ({ name: dropText(g), x: g.x, y: g.y })),
+    // Only a map with overrides names them, so one without reads as it always has.
+    ...(m.walkOverrides && m.walkOverrides.length > 0
+      ? { walkOverrides: m.walkOverrides.map((o) => ({ ...o })) }
+      : {}),
   };
 }
 
@@ -164,7 +167,7 @@ export interface SaveResult {
 
 /**
  * Applies a validated save to a live map in place, so every player and room holding it sees the
- * change: tiles, walk grid, flags, header, signs, exits, fog; the placed monsters become the roster
+ * change: tiles, walkability overrides and walk grid, flags, header, signs, exits, fog; the placed monsters become the roster
  * and the live monsters at full HP where they were placed; the map's `admin` items become the
  * placed ones. Everyone on the map gets the map again.
  */
@@ -176,8 +179,7 @@ export function applySave(
   now: number = Date.now(),
 ): SaveResult {
   target.layers = [[...m.layers[0]], [...m.layers[1]], [...m.layers[2]], [...m.layers[3]]];
-  target.walk = footWalkGrid(target.layers[0], target.layers[1]);
-  target.walkAir = airshipWalkGrid(target.layers[1]);
+  setWalkOverrides(target, m.walkOverrides ?? []);
   target.flags = { ...m.flags };
   target.title = m.header;
   target.signs = [...m.signs];
@@ -284,5 +286,8 @@ export function versionData(m: WorldMap): unknown {
     items: m.ground
       .filter((g) => g.kind === "admin")
       .map((g) => ({ name: dropText(g), x: g.x, y: g.y })),
+    ...(m.walkOverrides && m.walkOverrides.length > 0
+      ? { walkOverrides: m.walkOverrides.map((o) => ({ ...o })) }
+      : {}),
   };
 }

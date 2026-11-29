@@ -96,6 +96,18 @@ export const worldMapSchema = seedMapDataSchema.extend({
     )
     .max(20)
     .optional(),
+  /**
+   * Cells forced walkable (`walk: true`) or blocked (`walk: false`) on foot whatever their tiles
+   * say: players and monsters walk by them; boats, airships, spells and arrows keep the tile rules.
+   * Only the cells that differ are listed, each once. Absent: every cell follows its tiles.
+   */
+  walkOverrides: z
+    .array(z.strictObject({ x: tileX, y: tileY, walk: z.boolean() }))
+    .max(17 * 12)
+    .refine((list) => new Set(list.map((o) => `${o.x},${o.y}`)).size === list.length, {
+      message: "a cell twice",
+    })
+    .optional(),
 });
 
 export const worldSeedSchema = z

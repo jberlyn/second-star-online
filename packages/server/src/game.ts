@@ -10,7 +10,6 @@ import {
   ACTIVITY_TOTALS_MAX,
   type ActivityType,
   ADMIN_TEXT,
-  airshipWalkGrid,
   anyMapName,
   banNotice,
   blankMap,
@@ -35,7 +34,6 @@ import {
   factionKeyOf,
   findNewQuest,
   findSkillIndex,
-  footWalkGrid,
   goldPileName,
   HOUSE_ADMIN_TEXT,
   type HousePreview,
@@ -91,6 +89,7 @@ import {
   vehicleOfItem,
   vehicleRow,
   vehicleRows,
+  type WalkOverride,
 } from "@secondstaronline/shared";
 
 import { DEFAULT_SERVER_CONFIG, type ServerConfig } from "./config.ts";
@@ -206,6 +205,7 @@ import {
   saveMapRespawns,
   saveMapTitle,
   saveMapTitleAndSigns,
+  saveMapWalkOverrides,
 } from "./persistence/maps.ts";
 import {
   accountAddresses,
@@ -477,6 +477,7 @@ import {
   type Outgoing,
   type Player,
   type Room,
+  refreshWalk,
   removePlayer,
   sessionCombatState,
   toWorldMap,
@@ -1045,7 +1046,13 @@ export function createGame(deps: GameDeps): Game {
       return mapCache.get(c.key) ?? null;
     }
     const rec = findMapByCoords(db, c.mx, c.my, c.slot);
-    return rec ? { layers: rec.layers, ground: peekGround(db, rec.id, isoNow()) } : null;
+    return rec
+      ? {
+          layers: rec.layers,
+          ground: peekGround(db, rec.id, isoNow()),
+          walkOverrides: rec.walkOverrides,
+        }
+      : null;
   };
 
   const loadMapById = (id: string): WorldMap | null => {
@@ -1375,6 +1382,7 @@ export function createGame(deps: GameDeps): Game {
       for (const m of tiles) {
         saveMapLayers(db, m.id, m.layers, now);
         saveMapRespawns(db, m.id, m.respawns ?? []);
+        saveMapWalkOverrides(db, m.id, m.walkOverrides ?? [], now);
       }
       for (const e of log) {
         if (e.add) {
@@ -3053,6 +3061,7 @@ export function createGame(deps: GameDeps): Game {
           exit2: m.exit2,
           signs: m.signs,
           fog: m.fog,
+          walkOverrides: m.walkOverrides ?? [],
         },
         now,
       );
@@ -3155,6 +3164,7 @@ export function createGame(deps: GameDeps): Game {
       fog?: EditorMap["fog"];
       roster?: { species: string | null; home: { x: number; y: number } | null }[];
       items?: { name: string; x: number; y: number }[];
+      walkOverrides?: WalkOverride[];
     } | null;
     if (!v?.layers || !v.flags) {
       return null;
@@ -3193,6 +3203,8 @@ export function createGame(deps: GameDeps): Game {
       mobs,
       // Every placed item comes back; past `EDITOR_ITEM_SLOTS` the save refuses it (`blocked`).
       items: v.items ?? [],
+      // Versions saved before overrides existed had none.
+      ...(v.walkOverrides && v.walkOverrides.length > 0 ? { walkOverrides: v.walkOverrides } : {}),
     };
   };
 
@@ -4594,15 +4606,14 @@ export function createGame(deps: GameDeps): Game {
           bodyEvents.set(room, events);
         }
       }
-      // Walkability comes from the tile tables: every loaded map's grids are worked out again,
+      // Walkability comes from the tile tables (and each map's overrides): every loaded map's grids are worked out again,
       // the cached maps nobody is on included (they are reused when someone comes back).
       const rooms = new Set([...world.rooms.values()].map((r) => r.map));
       for (const m of new Set([...mapCache.values(), ...rooms])) {
         if (!m) {
           continue;
         }
-        m.walk = footWalkGrid(m.layers[0], m.layers[1]);
-        m.walkAir = airshipWalkGrid(m.layers[1]);
+        refreshWalk(m);
       }
       // Every client is told the new store, then gets its inventory and the ground items around it
       // again (their art may have changed); the client holds them until the new store is in. During

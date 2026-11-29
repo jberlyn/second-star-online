@@ -12,12 +12,13 @@
 import {
   blocksPlayer,
   type ContentData,
-  footWalkGrid,
   isWalkable,
   lingoEq,
   MAP_HEIGHT,
   MAP_WIDTH,
+  mapWalkGrid,
   parseMapName,
+  type WalkOverride,
 } from "@secondstaronline/shared";
 
 import type { ContentProblem } from "./validate.ts";
@@ -114,6 +115,8 @@ export interface MapPoint {
 export interface PointMap {
   layers: readonly (readonly string[])[];
   ground: readonly { x: number; y: number; item: string }[];
+  /** The map's walkability overrides; absent for none. */
+  walkOverrides?: readonly WalkOverride[];
 }
 
 /** The settings the contract needs on walkable ground, with their labels. */
@@ -127,7 +130,7 @@ export type ContractPoint = keyof typeof CONTRACT_POINTS;
 
 /**
  * Why a point cannot hold a player, or null when it can: its map must exist, and its tile must be
- * walkable on foot with the installed content's tiles and free of anything that blocks a new
+ * walkable on foot with the installed content's tiles and the map's walkability overrides, and free of anything that blocks a new
  * character's way (`ground.blocks`, and the skill and level platforms).
  */
 export function pointProblem(
@@ -141,7 +144,7 @@ export function pointProblem(
   if (pt.x < 1 || pt.x > MAP_WIDTH || pt.y < 1 || pt.y > MAP_HEIGHT) {
     return `(${pt.x}, ${pt.y}) is off the map`;
   }
-  const walk = footWalkGrid(m.layers[0] ?? [], m.layers[1] ?? []);
+  const walk = mapWalkGrid(m.layers[0] ?? [], m.layers[1] ?? [], m.walkOverrides);
   if (!isWalkable(walk, pt.x, pt.y)) {
     return `${pt.map} (${pt.x}, ${pt.y}) is not a walkable tile`;
   }

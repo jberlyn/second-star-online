@@ -243,6 +243,41 @@ describe("the Minimal pack (packages/data/packs/minimal/)", () => {
       ["maps.2.map: x0y00 twice"],
     );
   });
+
+  test("a seeded map's walkability overrides are cells on the map, each named once", () => {
+    const world = JSON.parse(minimal.files.get("world.json") ?? "{}");
+    const issues = (w: unknown) =>
+      worldSeedSchema.safeParse(w).error?.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+    const withOverrides = (walkOverrides: unknown) => ({
+      ...world,
+      maps: [{ ...world.maps[0], walkOverrides }, ...world.maps.slice(1)],
+    });
+    expect(
+      issues(
+        withOverrides([
+          { x: 1, y: 1, walk: false },
+          { x: 17, y: 12, walk: true },
+        ]),
+      ),
+    ).toBeUndefined();
+    expect(issues(withOverrides([{ x: 18, y: 1, walk: true }]))?.[0]).toStartWith(
+      "maps.0.walkOverrides.0.x:",
+    );
+    expect(issues(withOverrides([{ x: 3, y: 0, walk: true }]))?.[0]).toStartWith(
+      "maps.0.walkOverrides.0.y:",
+    );
+    expect(
+      issues(
+        withOverrides([
+          { x: 4, y: 4, walk: true },
+          { x: 4, y: 4, walk: false },
+        ]),
+      ),
+    ).toEqual(["maps.0.walkOverrides: a cell twice"]);
+    expect(issues(withOverrides([{ x: 4, y: 4 }]))?.[0]).toStartWith(
+      "maps.0.walkOverrides.0.walk:",
+    );
+  });
 });
 
 describe("gathering's optional sections", () => {

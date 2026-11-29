@@ -138,6 +138,37 @@ function classicWith(items: unknown[]): string {
   return dir;
 }
 
+describe("a seed's walkability overrides", () => {
+  test("a seeded map's overrides are saved with it and walked by", () => {
+    const dir = classicWith([]);
+    const worldFile = join(dir, "world.json");
+    const world = JSON.parse(readFileSync(worldFile, "utf8"));
+    const start = world.maps.find((m: { map: string }) => m.map === "x1000y992");
+    start.walkOverrides = [
+      { x: 2, y: 2, walk: false },
+      { x: 1, y: 1, walk: true },
+    ];
+    writeFileSync(worldFile, JSON.stringify(world));
+    const db = openDatabase();
+    migrate(db);
+    seedNewWorld(db, "classic", { classic: dir }, NOW);
+    expect(findMapByCoords(db, 1000, 992)?.walkOverrides).toEqual([
+      { x: 1, y: 1, walk: true },
+      { x: 2, y: 2, walk: false },
+    ]);
+    // The other maps have none.
+    expect(findMapByCoords(db, 1001, 992)?.walkOverrides ?? []).toEqual([]);
+    db.close();
+    // A cell twice is refused when the pack is read.
+    start.walkOverrides = [
+      { x: 2, y: 2, walk: false },
+      { x: 2, y: 2, walk: true },
+    ];
+    writeFileSync(worldFile, JSON.stringify(world));
+    expect(() => readPackDir(dir)).toThrow(/a cell twice/);
+  });
+});
+
 describe("a seed's counted piles", () => {
   test("a pile of more than one gives its count as qty, and seeds as the World Editor saves it", () => {
     const db = openDatabase();

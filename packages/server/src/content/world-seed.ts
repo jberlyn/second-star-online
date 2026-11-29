@@ -194,6 +194,7 @@ export function seedNewWorld(
           exit2: m.exit2 ?? null,
           signs: m.signs ?? ["", "", ""],
           fog: m.fog ?? { ...NO_FOG },
+          walkOverrides: m.walkOverrides ?? [],
         },
         now,
       );

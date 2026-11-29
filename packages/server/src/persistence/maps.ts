@@ -2,7 +2,16 @@
  * Maps: operator-authored screens addressed by grid position. The World Editor writes
  * them. House interiors share the grid position of their outdoor map with a slot of 1 or 2.
  */
-import { anyMapName, houseMapName, type MapExit, type MapFog } from "@secondstaronline/shared";
+import {
+  anyMapName,
+  houseMapName,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  type MapExit,
+  type MapFog,
+  sortWalkOverrides,
+  type WalkOverride,
+} from "@secondstaronline/shared";
 
 import type { Db } from "./database.ts";
 
@@ -26,6 +35,8 @@ export interface MapRecord {
   signs: [string, string, string];
   /** Field 12 items 6-10. */
   fog: MapFog;
+  /** Cells forced walkable or blocked on foot (`mapWalkGrid`), row by row; empty for none. */
+  walkOverrides: WalkOverride[];
 }
 
 /**
@@ -63,11 +74,12 @@ interface MapRow {
   fog_r: number;
   fog_g: number;
   fog_b: number;
+  walk_overrides: string;
 }
 
 const COLUMNS =
   "id, mx, my, slot, title, layer1, layer2, layer3, layer4, can_fight, fct_spwn, is_indoors, can_pvp, " +
-  "exit1, exit2, sign1, sign2, sign3, fog_tex, fog_blend, fog_r, fog_g, fog_b";
+  "exit1, exit2, sign1, sign2, sign3, fog_tex, fog_blend, fog_r, fog_g, fog_b, walk_overrides";
 
 export function findMapByCoords(
   db: Db,
@@ -102,7 +114,10 @@ export function findMapById(db: Db, id: string): MapRecord | null {
  */
 export function saveMap(
   db: Db,
-  input: Omit<MapRecord, "id" | "name" | "slot"> & { slot?: 0 | 1 | 2 },
+  input: Omit<MapRecord, "id" | "name" | "slot" | "walkOverrides"> & {
+    slot?: 0 | 1 | 2;
+    walkOverrides?: readonly WalkOverride[];
+  },
   now: string,
 ): string {
   const m = { ...input, slot: input.slot ?? 0 };
@@ -132,20 +147,21 @@ export function saveMap(
     m.fog.r,
     m.fog.g,
     m.fog.b,
+    overridesText(m.walkOverrides ?? []),
   ] as const;
   if (existing) {
     db.query(
       `UPDATE maps SET title = ?, layer1 = ?, layer2 = ?, layer3 = ?, layer4 = ?, can_fight = ?,
        fct_spwn = ?, is_indoors = ?, can_pvp = ?, exit1 = ?, exit2 = ?, sign1 = ?, sign2 = ?,
-       sign3 = ?, fog_tex = ?, fog_blend = ?, fog_r = ?, fog_g = ?, fog_b = ?, updated_at = ?
-       WHERE id = ?`,
+       sign3 = ?, fog_tex = ?, fog_blend = ?, fog_r = ?, fog_g = ?, fog_b = ?, walk_overrides = ?,
+       updated_at = ? WHERE id = ?`,
     ).run(...values, now, id);
   } else {
     db.query(
       `INSERT INTO maps (id, mx, my, slot, title, layer1, layer2, layer3, layer4, can_fight,
        fct_spwn, is_indoors, can_pvp, exit1, exit2, sign1, sign2, sign3, fog_tex, fog_blend,
-       fog_r, fog_g, fog_b, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       fog_r, fog_g, fog_b, walk_overrides, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, m.mx, m.my, m.slot, ...values, now, now);
   }
   return id;
@@ -169,6 +185,28 @@ export function saveMapLayers(
     JSON.stringify(layers[1]),
     JSON.stringify(layers[2]),
     JSON.stringify(layers[3]),
+    now,
+    id,
+  );
+}
+
+/** An override list as saved: row by row, only `x`, `y` and `walk`. */
+function overridesText(list: readonly WalkOverride[]): string {
+  return JSON.stringify(sortWalkOverrides(list));
+}
+
+/**
+ * A map's walkability overrides after something other than an editor save changed them (a house
+ * or guild hall built over them clears its footprint's). The caller owns the transaction.
+ */
+export function saveMapWalkOverrides(
+  db: Db,
+  id: string,
+  list: readonly WalkOverride[],
+  now: string,
+): void {
+  db.query("UPDATE maps SET walk_overrides = ?, updated_at = ? WHERE id = ?").run(
+    overridesText(list),
     now,
     id,
   );
@@ -280,7 +318,42 @@ function toRecord(row: MapRow): MapRecord {
       g: row.fog_g,
       b: row.fog_b,
     },
+    walkOverrides: readOverrides(row.walk_overrides),
   };
+}
+
+/** The saved override list; anything unreadable in it is dropped, so the map still loads. */
+function readOverrides(text: string): WalkOverride[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const seen = new Set<number>();
+  const out: WalkOverride[] = [];
+  for (const o of raw as { x?: unknown; y?: unknown; walk?: unknown }[]) {
+    const { x, y, walk } = o ?? {};
+    if (
+      typeof x === "number" &&
+      typeof y === "number" &&
+      typeof walk === "boolean" &&
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      x >= 1 &&
+      x <= MAP_WIDTH &&
+      y >= 1 &&
+      y <= MAP_HEIGHT &&
+      !seen.has(y * 100 + x)
+    ) {
+      seen.add(y * 100 + x);
+      out.push({ x, y, walk });
+    }
+  }
+  return sortWalkOverrides(out);
 }
 
 /** A shop owner's `title` (`Header`). */

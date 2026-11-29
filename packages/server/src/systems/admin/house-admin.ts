@@ -504,6 +504,7 @@ export function houseSnapshot(
             // `setTile` replaces the layer and the walk grids, so the old ones are kept as they are.
             layer2: m.layers[1],
             walk: [m.walk, m.walkAir] as const,
+            walkOverrides: m.walkOverrides,
           },
         ]
       : [],
@@ -560,6 +561,11 @@ export function houseSnapshot(
       k.m.signs = k.signs;
       k.m.layers[1] = k.layer2;
       [k.m.walk, k.m.walkAir] = k.walk;
+      if (k.walkOverrides) {
+        k.m.walkOverrides = k.walkOverrides;
+      } else {
+        delete k.m.walkOverrides;
+      }
     }
     world.containersDirty.clear();
     for (const v of dirtyBoxes) {

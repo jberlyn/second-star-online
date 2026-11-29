@@ -7,7 +7,8 @@
  * - an `Exit` or `Exit2` tile on a map with no such exit set;
  * - a start point, fallback point, jail, church bell map or Portal target setting whose map does not
  *   exist;
- * - a start point, fallback point or jail whose tile cannot hold a player, or a start or fallback
+ * - a start point, fallback point or jail whose tile cannot hold a player (walkable by its tiles
+ *   and the map's walkability overrides, nothing in the way), or a start or fallback
  *   point on the jail's map (the content contract).
  *
  * Builders may add an exit before its map, so the World Editor saves it regardless.
@@ -95,6 +96,7 @@ export function mapCheck(db: Db): string[] {
       ? pointProblem(pt, () => ({
           layers: m.layers,
           ground: peekGround(db, m.id, new Date().toISOString()),
+          walkOverrides: m.walkOverrides,
         }))
       : null;
     if (problem !== null) {

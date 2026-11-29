@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { mapCheck } from "../src/cli/map-check.ts";
 import { openDatabase } from "../src/persistence/database.ts";
-import { findMapByCoords, saveMapExits } from "../src/persistence/maps.ts";
+import { findMapByCoords, saveMapExits, saveMapWalkOverrides } from "../src/persistence/maps.ts";
 import { migrate } from "../src/persistence/migrations.ts";
 import { saveSettingOverride } from "../src/persistence/settings.ts";
 
@@ -48,5 +48,23 @@ test("names a jail or bell map that is missing, and a contract point that cannot
   saveSettingOverride(db, "jailPoint", { map: "x00y0", x: 4, y: 4 }, "now");
   saveSettingOverride(db, "bellMap", "x0999y999", "now");
   expect(mapCheck(db)).toEqual([]);
+  db.close();
+});
+
+test("a point's walkability counts the map's overrides", () => {
+  const db = openDatabase();
+  migrate(db);
+  const jail = findMapByCoords(db, 0, 0);
+  if (!jail) {
+    throw new Error("no jail map");
+  }
+  // The jail's wall at (1, 1) forced walkable holds the point; its floor at (4, 4) forced blocked
+  // does not.
+  saveSettingOverride(db, "jailPoint", { map: "x0y0", x: 1, y: 1 }, "now");
+  saveMapWalkOverrides(db, jail.id, [{ x: 1, y: 1, walk: true }], "now");
+  expect(mapCheck(db)).toEqual([]);
+  saveSettingOverride(db, "jailPoint", { map: "x0y0", x: 4, y: 4 }, "now");
+  saveMapWalkOverrides(db, jail.id, [{ x: 4, y: 4, walk: false }], "now");
+  expect(mapCheck(db)).toEqual(["setting jailPoint: x0y0 (4, 4) is not a walkable tile"]);
   db.close();
 });

@@ -691,6 +691,15 @@ function components(lines: string[]): Map<string, string> {
  */
 const MIGRATION_TABLES = new Set(["_migrations", "content_packs", "roles"]);
 
+/** A maps row without its `walk_overrides` column when it holds none (`'[]'`). */
+function withoutEmptyOverrides(r: Record<string, unknown>): Record<string, unknown> {
+  if (r.walk_overrides !== "[]") {
+    return r;
+  }
+  const { walk_overrides: _none, ...rest } = r;
+  return rest;
+}
+
 /** Every table's rows, sorted, hashed: what the run wrote to the database. */
 function dbDigest(db: Db): string[] {
   const tables = db
@@ -733,7 +742,9 @@ function dbDigest(db: Db): string[] {
             ? JSON.stringify(oldCharacterRow(r))
             : name === "maps"
               ? JSON.stringify({
-                  ...r,
+                  // A map with no walkability overrides reads as it did before they existed;
+                  // one with some still changes the digest.
+                  ...withoutEmptyOverrides(r),
                   fct_spwn:
                     SPAWN_LETTER[String(r.fct_spwn)] ?? (r.fct_spwn === "" ? "X" : r.fct_spwn),
                 })

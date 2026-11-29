@@ -27,7 +27,6 @@ import {
   type Faction,
   type FishingSpot,
   type FxSprite,
-  footWalkGrid,
   type GatherCounters,
   type GroundView,
   HOUSE_CLOCK_FRAMES,
@@ -43,6 +42,7 @@ import {
   type MapFog,
   type MapView,
   type MonsterView,
+  mapWalkGrid,
   NO_EQUIPMENT,
   NO_FACTION,
   NO_FOG,
@@ -61,12 +61,14 @@ import {
   type RoomKey,
   type SelfState,
   type ServerMsg,
+  sortWalkOverrides,
   tileAt,
   type Vehicle,
   type Vitals,
   type VitalsView,
   vehicleCrossesAt,
   vehicleRow,
+  type WalkOverride,
   withTile,
 } from "@secondstaronline/shared";
 
@@ -97,11 +99,19 @@ export interface WorldMap {
   title: string;
   layers: [string[], string[], string[], string[]];
   /**
-   * On-foot walk grid, `walk[y-1][x-1]` (shared/rules/core/walk.ts). Monsters use it too: 1.6
-   * built monsters' blocked tiles on each client from that player's vehicle, and SSO uses this
-   * on-foot grid for everyone, whatever anyone rides.
+   * On-foot walk grid, `walk[y-1][x-1]`: the tile rules with the map's `walkOverrides` on top
+   * (`mapWalkGrid`, shared/rules/core/walk.ts). Monsters use it too: 1.6 built monsters' blocked
+   * tiles on each client from that player's vehicle, and SSO uses this on-foot grid for everyone,
+   * whatever anyone rides. Rebuilt by `refreshWalk` whenever layer 1 or 2 or the overrides change.
    */
   walk: boolean[][];
+  /**
+   * Cells forced walkable or blocked on foot whatever their tiles say, row by row; absent for none
+   * (so a map without them is the same object it always was). They outlast tile changes
+   * (gathering, edits); a house or guild hall built over them clears its footprint's. Changed only
+   * through `setWalkOverrides`.
+   */
+  walkOverrides?: WalkOverride[];
   /**
    * The `airshipBlock` grid: blocked only by layer-2 D8 I8 E8 J8 K8 L8. A cannon shot stops where
    * it is blocked. Each vehicle crosses its own row's tiles (`walkableFor`).
@@ -196,8 +206,18 @@ export const DEFAULT_FLAGS: MapFlags = { canFight: "X", fctSpwn: "", isIndoors: 
 export function toWorldMap(
   m: Omit<
     WorldMap,
-    "walk" | "walkAir" | "flags" | "slots" | "ground" | "exit1" | "exit2" | "signs" | "fog"
+    | "walk"
+    | "walkAir"
+    | "walkOverrides"
+    | "flags"
+    | "slots"
+    | "ground"
+    | "exit1"
+    | "exit2"
+    | "signs"
+    | "fog"
   > & {
+    walkOverrides?: readonly WalkOverride[];
     flags?: MapFlags;
     slots?: MonsterSlot[];
     ground?: GroundItem[];
@@ -220,9 +240,31 @@ export function toWorldMap(
     exit2: m.exit2 ?? null,
     signs: m.signs ?? ["", "", ""],
     fog: m.fog ?? { ...NO_FOG },
-    walk: footWalkGrid(m.layers[0], m.layers[1]),
+    ...(m.walkOverrides && m.walkOverrides.length > 0
+      ? { walkOverrides: m.walkOverrides.map((o) => ({ ...o })) }
+      : {}),
+    walk: mapWalkGrid(m.layers[0], m.layers[1], m.walkOverrides),
     walkAir: airshipWalkGrid(m.layers[1]),
   };
+}
+
+/**
+ * Works out a map's walk grids again from its layers and overrides: after a tile change on layer 1
+ * or 2, an override change, or new tile tables.
+ */
+export function refreshWalk(m: WorldMap): void {
+  m.walk = mapWalkGrid(m.layers[0], m.layers[1], m.walkOverrides);
+  m.walkAir = airshipWalkGrid(m.layers[1]);
+}
+
+/** Replaces a map's walkability overrides (none: the field goes) and rebuilds its walk grids. */
+export function setWalkOverrides(m: WorldMap, list: readonly WalkOverride[]): void {
+  if (list.length > 0) {
+    m.walkOverrides = sortWalkOverrides(list);
+  } else {
+    delete m.walkOverrides;
+  }
+  refreshWalk(m);
 }
 
 /**
@@ -248,8 +290,7 @@ export function setTile(
   }
   m.layers[layer - 1] = next;
   if (layer <= 2) {
-    m.walk = footWalkGrid(m.layers[0], m.layers[1]);
-    m.walkAir = airshipWalkGrid(m.layers[1]);
+    refreshWalk(m);
   }
   world.tileLog.add(m);
   return { e: "tile", layer, x, y, code };
@@ -1341,6 +1382,9 @@ export function mapView(m: WorldMap): MapView {
     signs: [...m.signs],
     fog: { ...m.fog },
     ...(m.flags.canFight === "O" ? { noFight: true as const } : {}),
+    ...(m.walkOverrides && m.walkOverrides.length > 0
+      ? { walkOverrides: m.walkOverrides.map((o) => ({ ...o })) }
+      : {}),
   };
 }
 

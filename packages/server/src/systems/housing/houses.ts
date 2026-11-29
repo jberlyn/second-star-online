@@ -29,6 +29,7 @@ import {
   sweep,
   TILE_DEFAULTS,
   tileAt,
+  withoutWalkOverrides,
 } from "@secondstaronline/shared";
 
 import { logActivity, logPlaced, logWorld, logWorldLines } from "../admin/activity.ts";
@@ -43,6 +44,7 @@ import {
   type PlayerShop,
   type Room,
   setTile,
+  setWalkOverrides,
   type World,
   type WorldMap,
 } from "../world/world.ts";
@@ -219,7 +221,16 @@ export function placeHouseIntent(
   }
   invDelSlot(p.char.bag, slot - 1, 1);
   p.invDirty = true;
-  // 4. The tiles, each only where layer 2 still holds `TILE_DEFAULTS.empty`.
+  // 4. The tiles, each only where layer 2 still holds `TILE_DEFAULTS.empty`. The walkability
+  //    overrides inside the footprint (its tiles, its door and exit) go first, for good: its walls
+  //    and doors then behave as their tiles say, and a demolition does not bring them back.
+  const footprint = [...plan.tiles, ...plan.outdoorItems];
+  const was = m.walkOverrides ?? [];
+  const kept = withoutWalkOverrides(was, footprint);
+  if (kept.length !== was.length) {
+    setWalkOverrides(m, kept);
+    world.tileLog.add(m);
+  }
   for (const t of plan.tiles) {
     if (tileAt(m.layers[1], t.x, t.y) === TILE_DEFAULTS.empty) {
       setTile(world, m, 2, t.x, t.y, t.code);
