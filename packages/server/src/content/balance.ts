@@ -653,7 +653,7 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
               gold: "Gold only",
               items: "Items only",
             },
-            "Gold only: a death never drops an item, only gold.",
+            "Gold only: a death never drops a bag item, only gold. A faction member killed on a PvP map still drops the faction's head.",
           ),
           field(
             ["goldCap"],

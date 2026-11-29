@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 
 import { classicData } from "@secondstaronline/data/classic";
 import {
+  BALANCE_DEFAULTS,
   buildContentStore,
   type ContentData,
   installContent,
@@ -167,6 +168,30 @@ describe("faction death", () => {
     run(1);
     const here = map.ground.filter((g) => g.x === 9 && g.y === 9).map((g) => g.item);
     expect(here[0]).toBe("Warrior's Head");
+  });
+
+  test("gold only (drops.kind gold) still drops a faction member's head, but no bag item", () => {
+    const d = structuredClone(classicData) as ContentData;
+    d.balance = {
+      ...d.balance,
+      drops: { ...BALANCE_DEFAULTS.drops, who: "everyone", kind: "gold" },
+    };
+    installContent(buildContentStore(d));
+    try {
+      const { a, map, run } = murderScene();
+      a.char.faction = { key: "warrior", tier: 9 };
+      a.char.factionCount = 100000;
+      a.char.vitals.hpMax = 90;
+      a.char.bag[0] = { item: "Apple", qty: 1 };
+      a.char.gold = 50;
+      run(1);
+      const here = map.ground.filter((g) => g.x === 9 && g.y === 9).map((g) => g.item);
+      expect(here[0]).toBe("Warrior's Head");
+      expect(here).not.toContain("Apple");
+      expect(a.char.bag[0]).toEqual({ item: "Apple", qty: 1 });
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
   });
 
   test("no head on a map whose PvP flag is O, nor from a non-member", () => {
