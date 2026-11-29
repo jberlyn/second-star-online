@@ -3230,6 +3230,7 @@ body {
   position: relative;
   width: max-content;
   min-width: 72px;
+  height: 9px;
   margin: 2px auto;
   overflow: visible;
 }
@@ -3237,13 +3238,12 @@ body {
   position: absolute;
   height: 100%;
 }
-.hover-tip-hp .bar-fill img {
-  height: 8px;
-  margin-top: -3px;
-}
 .hover-tip-hp .bar-value {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  line-height: normal;
   visibility: visible;
   padding: 0 2px;
   box-sizing: border-box;
