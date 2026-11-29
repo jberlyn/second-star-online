@@ -27,7 +27,7 @@ export const questTurnInSchema = z.strictObject({
 });
 
 /** Abandon in the journal: the quest's progress goes, and the quest items only it needs. */
-export const questAbandonSchema = z.strictObject({ t: z.literal("questAbandon"), quest: questId });
+export const questGiveUpSchema = z.strictObject({ t: z.literal("questGiveUp"), quest: questId });
 
 /** The journal opened (the server sends it, and its changes while it is open) or closed. */
 export const journalOpenSchema = z.strictObject({ t: z.literal("journalOpen") });

@@ -330,7 +330,7 @@ describe("authored quests on a running server", () => {
         { id: "slime-gel", objectives: [{ have: 1, need: 2 }, { have: 0 }] },
       ],
     });
-    ann.send({ t: "questAbandon", quest: "slime-gel" });
+    ann.send({ t: "questGiveUp", quest: "slime-gel" });
     await settle();
     expect(chats(ann)).toContain("Quest abandoned: Sticky Samples.");
     expect(chats(ann)).toContain("Taken from your bag: Slime Gel.");

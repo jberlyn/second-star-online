@@ -383,7 +383,7 @@ describe("the Balance page on a running server", () => {
           data: { vehicle: "Car", hull: 5 },
           expect: "0".repeat(16),
         }),
-      ).toEqual({ ok: false, error: "the Balance page has no row hulls/Car" });
+      ).toEqual({ ok: false, error: "the Game Rules page has no row hulls/Car" });
     } finally {
       await server.stop();
     }

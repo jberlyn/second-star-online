@@ -4377,7 +4377,7 @@ export function createGame(deps: GameDeps): Game {
           })();
           return;
         }
-        case "questAbandon":
+        case "questGiveUp":
           deliver(questAbandon(world, p, msg.quest));
           flushChanged([p]);
           return;

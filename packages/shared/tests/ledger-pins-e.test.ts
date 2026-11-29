@@ -325,6 +325,12 @@ describe("Only server systems create items", () => {
       // The crafting window's Make (issue #45): a recipe of the open station, by name, which the
       // server looks up; it creates only what that recipe makes.
       recipeMake: ["recipe:string"],
+      // Authored quests: a quest's id, which the server looks up and checks against the open Bio
+      // window; it creates only what that quest's own rewards name.
+      questOpen: ["quest:string"],
+      questAccept: ["quest:string"],
+      questTurnIn: ["quest:string"],
+      questGiveUp: ["quest:string"],
       guildCreate: ["name:string"],
       bjBid: ["text:string"],
       guildView: ["name:string"],

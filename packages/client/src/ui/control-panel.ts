@@ -99,10 +99,16 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   side.setAttribute("aria-label", "Admin pages");
   const main = document.createElement("main");
   main.className = "control-panel-main";
-  main.addEventListener(
+  // Delegated from the document, so the page body itself is not a control: a pick in an entry
+  // list brings its layout into view.
+  document.addEventListener(
     "click",
     (event) => {
-      if (event.target instanceof Element && event.target.closest(".items-list .items-list-item")) {
+      if (
+        event.target instanceof Element &&
+        main.contains(event.target) &&
+        event.target.closest(".items-list .items-list-item")
+      ) {
         const layout = event.target.closest(".items-layout");
         if (layout) {
           queueMicrotask(() => layout.scrollIntoView?.({ block: "start" }));

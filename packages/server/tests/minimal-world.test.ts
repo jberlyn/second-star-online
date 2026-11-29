@@ -124,7 +124,11 @@ describe("a world created with the Minimal pack", () => {
       };
       const sheets = Object.values(index.atlases).flatMap((a) => a.sheets);
       expect(sheets.length).toBeGreaterThan(0);
-      expect(sheets.every((s) => s.startsWith("packs/minimal/"))).toBe(true);
+      // The pack's sheets, and the engine's own (the quest markers), which every world has.
+      expect(
+        sheets.every((s) => s.startsWith("packs/minimal/") || /^engine-[a-z]+-\d+\.png$/.test(s)),
+      ).toBe(true);
+      expect(sheets.some((s) => s.startsWith("packs/classic/"))).toBe(false);
       expect(Object.keys(index.atlases.tiles?.sprites ?? {}).sort()).toEqual(["5a", "g1", "g3"]);
       expect(Object.keys(index.atlases.items?.sprites ?? {}).sort()).toEqual([
         "largegold",

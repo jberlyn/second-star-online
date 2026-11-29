@@ -8,7 +8,8 @@ These guides describe the game in play and where its current implementation live
 - [Combat](combat.md): melee and arenas.
 - [Core](core.md): shared rules used across systems.
 - [Crafting](crafting.md): gathering, station crafts, recipe books and the crafting window.
-- [Economy](economy.md): shops, banking and trade.
+- [Economy](economy.md): shops, banking, trade and quests, with a worked authored quest chain.
+- [Quests](quests.md): the authored quests NPCs give, their journal and markers.
 - [Housing](housing.md): houses, guild halls, placement previews, doors and keys.
 - [Inventory](inventory.md): items and equipment.
 - [Mail](mail.md): mailboxes, message boards, newspapers, paintings and photos.

@@ -179,8 +179,8 @@ import {
   journalCloseSchema,
   journalOpenSchema,
   type QuestServerMsg,
-  questAbandonSchema,
   questAcceptSchema,
+  questGiveUpSchema,
   questOpenSchema,
   questTurnInSchema,
 } from "./quests.ts";
@@ -349,7 +349,7 @@ export const inGameSchema = z.discriminatedUnion("t", [
   questOpenSchema,
   questAcceptSchema,
   questTurnInSchema,
-  questAbandonSchema,
+  questGiveUpSchema,
   journalOpenSchema,
   journalCloseSchema,
 ]);

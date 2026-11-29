@@ -394,7 +394,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       send({ t: "questTurnIn", quest, ...(choice === null ? {} : { choice }) }),
   });
   const journal = createJournal(assets, windows, {
-    abandon: (quest) => send({ t: "questAbandon", quest }),
+    abandon: (quest) => send({ t: "questGiveUp", quest }),
     closed: () => send({ t: "journalClose" }),
   });
   const room = createChatRoomWindow(assets, windows, {

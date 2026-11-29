@@ -387,7 +387,7 @@ describe("the death-drop and loot settings move to the Balance page", () => {
     ]) {
       expect(keys).not.toContain(k);
     }
-    expect(settingPages().find((p) => p.id === "items")?.note).toContain("Balance page");
+    expect(settingPages().find((p) => p.id === "items")?.note).toContain("Game Rules page");
   });
 
   test("a server that changed none of them gets no publish; one with only bad values loses them", async () => {

@@ -410,7 +410,7 @@ describe("the jail", () => {
     const { imm, bob, say } = scene(false);
     expect(texts(say(imm, "/jail Bob"), "Imm")).toEqual([
       "*** Jailing Bob...",
-      "There is no jail map: save a map at x0y0 in the World Editor first, or move the Jail in Server Settings.",
+      "There is no jail map: save a map at x0y0 on the Control Panel's World page first, or move the Jail in Server Settings.",
     ]);
     expect(bob.map.name).toBe("x1001y992");
   });

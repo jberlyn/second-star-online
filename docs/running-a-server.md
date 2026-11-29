@@ -439,7 +439,20 @@ The **Classic crafting** tab is a card of the four Classic crafting stations (sm
 
 ### The Quests page
 
-**Control Panel → Quests** (permission **Control Panel: edit content (items, creatures, NPCs, maps and the rest)**) edits the quests NPCs give, as cards (see [How the content pages work](#how-the-content-pages-work)): **Quest pools** (when a quest is finished, the next one is picked from these), **A new world's quests**, **Quest chest** (the chest quests fill) and **Quest replies** (what NPCs say about quests). A new world's quests only seed a brand-new world: once a world has started it keeps its own quests, and each finished quest rolls the next from the pools, so change the pools to change what NPCs ask for.
+**Control Panel → Quests** (permission **Control Panel: edit content (items, creatures, NPCs, maps and the rest)**) has two tabs (see [How the content pages work](#how-the-content-pages-work)).
+
+**Quest chains** lists the world's own quests, each a story an NPC gives each character (Classic and Minimal ship none). A quest has an ID that never changes once saved (other quests and every character's journal name it), a title, the NPC who gives it and, if another, the NPC it is turned in to, and what the NPC says when offering it, while it is not finished, once it is ready and when it is turned in. Then:
+
+- **Prerequisites:** every one must hold for the NPC to offer it: a counter's value, the character's level, a skill's level, a quest finished, a quest not chosen (neither finished nor in hand: two quests that each name the other are a choice of one), a class or a faction. Changing them never affects a character already on the quest or finished with it.
+- **Objectives:** every one must be met to turn it in: kill monsters (only the kills the XP goes to count, by melee, arrow or spell), bring items (turning in takes them unless **The player keeps the items** is ticked, and **Quest-only drops** make monsters drop the item only for a player on the quest who killed them and still needs it), speak to an NPC (opening its window) or gather with a skill (each harvest of a gathering spot that trains it, or each fish caught, optionally on one tile). A quest with none can be turned in at once.
+- **Rewards** (all given) and **Rewards to pick from** (the player picks one, at least two): items, gold, XP, skill XP (for a skill that levels by XP), joining a faction, a change to a counter, or a journey to a map tile. If one cannot be given (no room in the bag), nothing is, and the quest stays ready to try again.
+- **Can be done again:** off, a character finishes it once; on, again at any time, or after **Hours before it can be done again**.
+
+The conditions and rewards are edited with the same controls as a World Events offering's checks and changes. A quest's page says which quests depend on it. A publish is refused while a quest names an NPC, monster, item, skill, class, faction, counter, quest or map the world does not have, gives skill XP to a skill that levels by chance, or its prerequisites go round in a loop or can never all hold (it needs a quest both finished and not chosen). Publishing an edit to a quest players are on keeps their progress objective by objective: a removed objective's progress goes, a new one starts at 0, and a lowered count is met at once if they have done enough. Removing a quest takes it out of the journals of anyone on it; their record of finishing it stays, so later quests that need it still open. To make an item a quest item, tick **A quest item** on its Items page: players cannot trade, bank, drop, give or store it, and abandoning the quest takes it. See the [economy guide](guides/economy.md#a-worked-example) for a worked chain, and the [server setting](#quests) for how many quests a character can hold.
+
+Players see a yellow "!" over an NPC with a quest for them, a grey "?" over the NPC a quest in hand is turned in to, and a yellow "?" once it is ready; the NPC's window lists its quests, and **Game → Quest Journal** lists theirs. A pack can draw its own markers with `fx` pictures named `QuestAvailable`, `QuestReady` and `QuestActive`.
+
+**Quest lines** holds Classic's quests, cards for **Quest pools** (when a quest is finished, the next one is picked from these), **A new world's quests**, **Quest chest** (the chest quests fill) and **Quest replies** (what NPCs say about quests). A new world's quests only seed a brand-new world: once a world has started it keeps its own quests, and each finished quest rolls the next from the pools, so change the pools to change what NPCs ask for.
 
 ### The World Events page
 
@@ -895,6 +908,12 @@ Death drops and how long monster loot lasts moved to the Control Panel's [Game R
 | Key | Label | Default | Allowed / range | Effect |
 |---|---|---|---|---|
 | `assassinPrizes` | Assassin prizes | `Long Sword`, `1000 Gold`, `500 Gold`, `Knife` | A box for each of 1st to 4th place, each <= 60 chars (item, `<n> Gold`, or empty) | 1st–4th place prizes when an Assassin's Game ends. |
+
+### Quests
+
+| Key | Label | Default | Allowed / range | Effect |
+|---|---|---|---|---|
+| `questsActiveMax` | Quests a character can hold | `25` | 1–200 | How many of the [Quests page](#the-quests-page)'s quests a character can have in their journal at once. A character over it after a lower setting keeps theirs but takes no more until they finish or abandon some. |
 
 ### Moderation
 

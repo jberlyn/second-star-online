@@ -1944,9 +1944,12 @@ describe("migrations (real SQL on in-memory SQLite)", () => {
       data: string;
     };
     const pack = JSON.parse(row.data).data;
-    // As Classic's are now, but for Item Identification, which issue #17 later showed.
+    // As Classic's are now, but for Item Identification, which issue #17 later showed, and the
+    // starting classes' recommended stats, which Classic added later still (no migration adds
+    // them to a pack that never had them).
     expect(pack.classes).toEqual({
       ...classicData.classes,
+      startClasses: classicData.classes.startClasses.map(({ recommendedStats: _, ...k }) => k),
       skills: classicData.classes.skills.map((k) =>
         k.skill === "ItemIdentification" ? { ...k, hidden: true } : k,
       ),
