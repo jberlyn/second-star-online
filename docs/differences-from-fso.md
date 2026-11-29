@@ -29,12 +29,12 @@ An entry uses this shape; `Pinned by` is optional:
 
 | Section | Entries |
 |---|---:|
-| [Design changes](#design-changes) | 88 |
+| [Design changes](#design-changes) | 89 |
 | [Fixed bugs](#fixed-bugs) | 303 |
 | [Kept on purpose](#kept-on-purpose) | 12 |
 | [Server authority and exploits](#server-authority-and-exploits) | 140 |
 | [Not in SSO](#not-in-sso) | 39 |
-| **Total** | **582** |
+| **Total** | **583** |
 
 By system (the code folder that holds the change):
 
@@ -563,6 +563,15 @@ Deliberate changes to how the game plays, what it contains, or where it runs.
 - **Why:** Players start with the full stat budget available to every new character.
 - **In the code:** `packages/server/src/settings.ts` (`requireAllCreationStatPoints`), `packages/shared/src/rules/progression/creation.ts` (`creationError`)
 - **Pinned by:** `creation requires all stat points by default and the operator can allow unspent points` (packages/server/tests/world.test.ts)
+
+#### Starting classes can recommend a stat spread
+- **Kind:** Other
+- **What you notice:** The creation screen fills in the selected class's recommended stats. You can move points with the usual plus and minus buttons.
+- **1.6:** Players allocated the starting points manually.
+- **SSO:** Classic recommends a spread for Fighter, Ranger, and Mage. Operators can set or remove recommendations under Starting classes in the Control Panel. A class without a recommendation keeps the current allocation.
+- **Why:** Players can start with a spread suited to the class and adjust it to their preferences.
+- **In the code:** `packages/data/schema/classes.ts` (`startClassSchema`), `packages/client/src/ui/screens.ts` (`creationScreen`)
+- **Pinned by:** `design change: starting classes can fill in editable recommended stats` (packages/client/tests/creation-classes.test.ts)
 
 #### Guild halls belong to their guild
 - **Kind:** Other

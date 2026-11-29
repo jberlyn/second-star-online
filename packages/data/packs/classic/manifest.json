@@ -1,10 +1,10 @@
 {
   "id": "classic",
   "name": "Classic",
-  "version": "1.0.23",
+  "version": "1.0.24",
   "format": 1,
   "sso": "1.10",
-  "contentHash": "7eae6c40d1496757",
+  "contentHash": "082834a23d75a671",
   "art": "art",
   "world": "world.json"
 }

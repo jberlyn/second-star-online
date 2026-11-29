@@ -47,6 +47,39 @@ test("Fighter, Ranger and Mage send class codes 1, 3 and 2, top to bottom", () =
   expect(sent.map((v) => v.classCode)).toEqual([1, 1, 3, 2]);
 });
 
+test("design change: starting classes can fill in editable recommended stats", () => {
+  const d = structuredClone(classicData) as ContentData;
+  d.classes.startClasses.push({ code: 4, label: "Squire", skills: {} });
+  installContent(buildContentStore(d));
+  try {
+    const { sent, press, els } = screen();
+    const points = els.find((e) => e.classList.contains("cc-points"));
+    expect(points?.textContent).toBe("Points remaining: 0");
+    press("OK");
+    press("Less str");
+    expect(points?.textContent).toBe("Points remaining: 1");
+    press("Squire");
+    expect(points?.textContent).toBe("Points remaining: 1");
+    press("OK");
+    press("Ranger");
+    expect(points?.textContent).toBe("Points remaining: 0");
+    press("OK");
+    press("Mage");
+    press("OK");
+    press("Fighter");
+    press("OK");
+    expect(sent.map(({ str, sta, dex, int, wis }) => [str, sta, dex, int, wis])).toEqual([
+      [20, 2, 1, 16, 16],
+      [19, 2, 1, 16, 16],
+      [20, 3, 15, 16, 1],
+      [16, 2, 20, 16, 1],
+      [20, 2, 1, 16, 16],
+    ]);
+  } finally {
+    installContent(buildContentStore(classicData));
+  }
+});
+
 test("Classic's class list sits where 1.6 drew it: radios at (526, 225 + 15n), names at (544, 223)", () => {
   const { list } = screen();
   expect(list && [list.x, list.y, list.w, list.h]).toEqual([524, 223, 110, 48]);

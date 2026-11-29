@@ -11,6 +11,27 @@ import { checkProgression, progressionSchema, skillProgressionSchema } from "./p
 /** The largest class code a start class may offer (the creation message's bound). */
 export const MAX_START_CLASS_CODE = 10_000;
 
+// Match the allocation limits in the shared character creation rules.
+const CREATION_POINTS = 50;
+const STAT_MIN = 1;
+const STAT_MAX = 20;
+
+const creationStat = z.number().int().min(STAT_MIN).max(STAT_MAX);
+const recommendedStatsSchema = z
+  .strictObject({
+    str: creationStat,
+    sta: creationStat,
+    dex: creationStat,
+    int: creationStat,
+    wis: creationStat,
+  })
+  .refine(
+    (stats) =>
+      Object.values(stats).reduce((spent, value) => spent + value - STAT_MIN, 0) ===
+      CREATION_POINTS,
+    `Recommended stats must spend all ${CREATION_POINTS} creation points.`,
+  );
+
 /**
  * A skill. `skill` is its permanent key: characters store each skill's value under it, so the
  * list may grow, shrink or be reordered without moving anyone's training (a removed skill's values
@@ -42,6 +63,7 @@ export const startClassSchema = z.strictObject({
   label: z.string().min(1).optional(),
   /** Each 0 to 100, as a skill can be (0: it never rises, as in 1.6). */
   skills: z.record(z.string(), z.number().int().min(0).max(100)),
+  recommendedStats: recommendedStatsSchema.optional(),
   /**
    * The class's starting kit (issue #15): bag lines added after the world's starting bag
    * (`bindings.json` `start.bag`), in order, as far as the bag's 15 lines go. Left out: none.

@@ -226,6 +226,15 @@ export const classesWords: WordBook = {
     names: "skill",
   },
   "startClasses.skills.{}": { label: "Starting value" },
+  "startClasses.recommendedStats": {
+    label: "Recommended stats",
+    help: "The creation screen fills these in when the class is selected. Enter final values from 1 to 20 that add up to 55. Players can adjust them before creating their character.",
+  },
+  "startClasses.recommendedStats.str": { label: "Strength" },
+  "startClasses.recommendedStats.sta": { label: "Stamina" },
+  "startClasses.recommendedStats.dex": { label: "Mysticism" },
+  "startClasses.recommendedStats.int": { label: "Intelligence" },
+  "startClasses.recommendedStats.wis": { label: "Wisdom" },
   "startClasses.kit": {
     label: "Starting kit",
     help: "Items a new character of this class gets, after every character's starting bag (New characters).",

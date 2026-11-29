@@ -31,7 +31,7 @@ const CONTENT_DIR = resolve(import.meta.dir, "../content");
 
 import { bindingsDataSchema } from "../schema/bindings.ts";
 import { churchMapDataSchema } from "../schema/church-map.ts";
-import { classesDataSchema } from "../schema/classes.ts";
+import { classesDataSchema, startClassSchema } from "../schema/classes.ts";
 import { gatherDataSchema } from "../schema/gather.ts";
 import { itemRulesDataSchema } from "../schema/item-rules.ts";
 import { itemSchema } from "../schema/items.ts";
@@ -805,4 +805,20 @@ describe("monsters, NPCs and tiles", () => {
     });
     expect(spellsDataSchema.safeParse(bad).success).toBe(false);
   });
+});
+
+test("recommended starting stats must put all 50 points into five stats from 1 to 20", () => {
+  const start = { code: 1, skills: {} };
+  const recommendedStats = { str: 20, sta: 2, dex: 1, int: 16, wis: 16 };
+  expect(startClassSchema.safeParse(start).success).toBe(true);
+  expect(startClassSchema.safeParse({ ...start, recommendedStats }).success).toBe(true);
+  for (const stats of [
+    { ...recommendedStats, sta: 1 },
+    { ...recommendedStats, sta: 3 },
+    { ...recommendedStats, str: 21, sta: 1 },
+    { ...recommendedStats, str: 19.5, sta: 2.5 },
+    { ...recommendedStats, wis: undefined },
+  ]) {
+    expect(startClassSchema.safeParse({ ...start, recommendedStats: stats }).success).toBe(false);
+  }
 });

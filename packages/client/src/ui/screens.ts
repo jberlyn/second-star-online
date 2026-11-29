@@ -353,7 +353,14 @@ export function creationScreen(
   // business (channel 25), sits off-stage at (189, 638) and nothing moves it.
   const offered = START_CLASSES;
   const classRadios = offered.map(() => radio());
-  v.classCode = offered[0]?.code ?? 1;
+  const applyClass = (c: (typeof offered)[number] | undefined) => {
+    v.classCode = c?.code ?? 1;
+    if (c?.recommendedStats) {
+      Object.assign(v, c.recommendedStats);
+    }
+    refreshStats();
+  };
+  applyClass(offered[0]);
   const refreshRadios = () => {
     sexRadios.forEach((r, i) => {
       r.src = ui(a, v.sex === sexes[i]?.code ? 62 : 63);
@@ -431,7 +438,7 @@ export function creationScreen(
     inList(r, 2, 2 + i * CLASS_ROW_H, 12, 12, 22 + i);
     inList(
       hit(c?.label ?? "", `creation-class-${actionSlug(c?.label ?? "")}`, () => {
-        v.classCode = c?.code ?? 1;
+        applyClass(c);
         refreshRadios();
       }),
       0,
@@ -471,7 +478,6 @@ export function creationScreen(
   });
   items.push({ el: hit("OK", "creation-submit", submit), x: 663, y: 275, w: 52, h: 40, z: 100 });
 
-  refreshStats();
   refreshRadios();
   return {
     items,

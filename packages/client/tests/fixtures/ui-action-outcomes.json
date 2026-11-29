@@ -347,11 +347,11 @@
             "sex": 2,
             "head": 2,
             "classCode": 2,
-            "str": 1,
-            "sta": 1,
-            "int": 1,
+            "str": 16,
+            "sta": 2,
+            "int": 16,
             "wis": 1,
-            "dex": 1
+            "dex": 20
           }
         ]
       }
