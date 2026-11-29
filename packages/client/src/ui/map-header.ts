@@ -118,10 +118,24 @@ export function canvasMeasure(): MeasureText {
   };
 }
 
-/** Draws `title` on the header `el`, fitted. */
+/**
+ * The text the header shows for `title`: every run of whitespace (tabs, line breaks, no-break and
+ * other wide spaces) one plain space, none at the ends, so the browser breaks it where `wrapLines`
+ * measured it breaking.
+ */
+export function headerText(title: string): string {
+  return title.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Draws `title` on the header `el`, fitted: measured and shown as the same text (`headerText`).
+ * `el.dataset.title` keeps the title drawn, so a caller redraws only when it changes.
+ */
 export function drawMapHeader(el: HTMLElement, title: string, measure: MeasureText): HeaderFit {
-  el.textContent = title;
-  const fit = fitMapHeader(title, measure);
+  const text = headerText(title);
+  el.textContent = text;
+  el.dataset.title = title;
+  const fit = fitMapHeader(text, measure);
   place(el, fit.box);
   el.style.fontSize = fit.font ? `${fit.font.size}px` : "";
   el.style.lineHeight = fit.font ? `${fit.font.lineHeight}px` : "";

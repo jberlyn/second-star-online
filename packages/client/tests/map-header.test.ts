@@ -11,6 +11,7 @@ import {
   HEADER_FIELD,
   HEADER_MIN_FONT_PX,
   HEADER_WIDE,
+  headerText,
   type MeasureText,
   wrapLines,
 } from "../src/ui/map-header.ts";
@@ -83,5 +84,18 @@ describe("the map header", () => {
     expect(el.style.fontSize).toBe("");
     expect(el.style.lineHeight).toBe("");
     expect(el.classList.contains("map-header-wrap")).toBe(false);
+  });
+
+  test("drawn as it was measured: odd whitespace shows as the plain spaces the wrap broke at", () => {
+    const words = Array.from({ length: 40 }, (_, i) => `word${i}`);
+    // No-break and ideographic spaces, a tab and a line break between the words.
+    const odd = ["\u00a0", "\u3000", "\t", "\n"];
+    const title = `  ${words.map((w, i) => w + (odd[i % odd.length] ?? " ")).join("")}  `;
+    const el = document.createElement("div");
+    const fit = drawMapHeader(el, title, measure);
+    expect(el.textContent).toBe(words.join(" "));
+    expect(el.textContent).toBe(headerText(title));
+    expect(fit).toEqual(fitMapHeader(words.join(" "), measure));
+    expect(el.dataset.title).toBe(title);
   });
 });

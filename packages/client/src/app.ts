@@ -1670,6 +1670,8 @@ export function runApp(
       viewer: paintUi.viewer,
     });
     game = view;
+    // The new view puts the header back on its field: the next frame fits the title again.
+    delete header.dataset.title;
     container.replaceChildren(view.root);
     if (!windows.el.parentElement) {
       root.append(windows.el, alerts);
@@ -2689,7 +2691,7 @@ export function runApp(
       }
       updateHoverTip();
       const title = model.map?.title ?? "";
-      if (header.textContent !== title) {
+      if (header.dataset.title !== title) {
         drawMapHeader(header, title, measureHeader);
       }
       playfield.draw(model);
