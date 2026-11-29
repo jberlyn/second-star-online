@@ -48,6 +48,12 @@ export interface AssetIndex {
   ui: Record<string, UiFile>;
   /** Sounds of the Audio cast by lower-cased member name (`hitsound`, `stone skin`): WAV, or MP3 for `churchy`. */
   sounds: Record<string, string>;
+  /**
+   * Whole-screen pictures a world's art rows replace (`art.json` `screens`), by lower-cased name
+   * (`titlebackdrop`): each a PNG file relative to /assets/. Absent, or without a name: the
+   * engine's own picture.
+   */
+  screens?: Record<string, string>;
 }
 
 /**
@@ -60,6 +66,8 @@ export interface PackArtIndex {
   inputHash: string;
   atlases: Record<AtlasGroup, AtlasIndex>;
   sounds: Record<string, string>;
+  /** Whole-screen pictures by lower-cased name, as in `AssetIndex` (art rows only). */
+  screens?: Record<string, string>;
 }
 
 export const ASSET_INDEX_FILE = "index.json";

@@ -500,7 +500,7 @@ Classic's numbers are 1.6's (and SSO's own for hull wear, the cannon and the dea
 
 The page's other tabs are cards (see [How the content pages work](#how-the-content-pages-work)):
 
-- **The game's name:** what players see the game called: the name on the browser tab and of the title picture (for screen readers), the credit lines under the title screen's buttons (up to 3; Classic's credit First Star Online 1.6 and unFun Games) and the message shown when a character is made (empty: "Character has been successfully created. You can now play" and the name). A world that goes without it is called Second Star Online, with no credit lines; **Add it** gives it a name of its own. The title picture itself (the Second Star Online logo) is the same in every world. The login news (Server Settings, [Chat and mail](#chat-and-mail): `Welcome to First Star Online!` by default) and the greeting help topic (Community, **Help topics**) are worded separately, so a renamed world changes those too.
+- **The game's name:** what players see the game called: the name on the browser tab and of the title picture (for screen readers), the credit lines under the title screen's buttons (up to 3; Classic's credit First Star Online 1.6 and unFun Games) and the message shown when a character is made (empty: "Character has been successfully created. You can now play" and the name). A world that goes without it is called Second Star Online, with no credit lines; **Add it** gives it a name of its own. The title picture itself is on the Pictures & Sounds page ([Title picture](#title-picture)). The login news (Server Settings, [Chat and mail](#chat-and-mail): `Welcome to First Star Online!` by default) and the greeting help topic (Community, **Help topics**) are worded separately, so a renamed world changes those too.
 - **Currency and bodies:** the item players carry as money, what a cannon shot spends, and the bodies Morph, Nature Shift and Smoke Bomb put on a player.
 - **Tiles:** the tiles players can walk on, and the tile rules every map shares (what tiles do unless a tile says otherwise). Each tile's picture, name and flags are on the Pictures & Sounds page's [Tiles](#tiles).
 
@@ -510,7 +510,7 @@ The Items page of Server Settings held the death drops (`deathDrops`, `deathDrop
 
 ### The Pictures & Sounds page
 
-**Control Panel → Pictures & Sounds** (permission **Control Panel: edit content (items, creatures, NPCs, maps and the rest)**) holds every picture and sound the game uses: item pictures, worn pictures, creature bodies, spell effects, tiles and sounds. **Show** picks one kind at a time: **Item pictures**, **Worn pictures**, **Monster bodies**, **Spell effects**, **Tiles**, **Sounds** or **Upload files**. To change one item's, creature's or spell's picture, its own page is easier: the same panels are on the Items page's **Picture** tab, the Creatures tab's **Picture** and above each spell's form on the Spells page.
+**Control Panel → Pictures & Sounds** (permission **Control Panel: edit content (items, creatures, NPCs, maps and the rest)**) holds every picture and sound the game uses: item pictures, worn pictures, creature bodies, spell effects, tiles, sounds and the title picture. **Show** picks one kind at a time: **Item pictures**, **Worn pictures**, **Monster bodies**, **Spell effects**, **Tiles**, **Sounds**, **Title picture** or **Upload files**. To change one item's, creature's or spell's picture, its own page is easier: the same panels are on the Items page's **Picture** tab, the Creatures tab's **Picture** and above each spell's form on the Spells page.
 
 #### Art and sounds
 
@@ -524,6 +524,7 @@ The Items page of Server Settings held the death drops (`deathDrops`, `deathDrop
 | `fx` | `{"name": "Frost", "frames": [{"file": "<hash>", "regX": 4, "regY": 4}, …], "trail": […]}` | A spell effect run, `Frost-1` … `Frost-n`, and its trail `xFrost-n`, as a spell's FX run names it. The [Spell effects](#spell-effects) panels write these for you. |
 | `tiles` | `{"code": "Q1", "file": "<hash>"}` | A map tile, by its code (1 to 8 characters: Classic's are 2, a pack may use longer ones such as `2367`): exactly 32×32, pasted at its square's top-left (it also needs its `tiles/catalogue` row). The [Tiles](#tiles) section writes these for you and picks new tiles' codes. |
 | `sounds` | `{"name": "crack", "file": "<hash>", "format": "wav"}` | A sound, played where a content row or the engine names it ([Sounds](#sounds) uploads them without JSON). |
+| `screens` | `{"name": "TitleBackdrop", "file": "<hash>"}` | Optional: the [title picture](#title-picture), the only screen today. Served as the PNG it is, not packed. |
 
 Pictures use their own transparency; add `"transparency": "green"` for 1.6-style art drawn on pure green. A `paperdoll` or `bodies` row drawn with 1.6's mirrored back views takes `"mirrored": true`, and its north frames are flipped. A row may name a pack's picture or sound to replace it; removing the row brings the pack's back. A publish is refused while a row names a missing or misshapen file, while an uploaded worn layer lacks a frame something wearing it is drawn with, or while it takes away a picture or sound that content still uses and no pack supplies. A spell that gives a body (Morph, Nature Shift, Smoke Bomb) lasts its row's `lasts` seconds, 65 when unset, whatever the body's number. Files nothing names are removed a day after their upload, when the server starts (only from the upload folder: a pack's own files are never touched).
 
@@ -539,6 +540,7 @@ What can be uploaded, and where:
 | Spell effects | A spell's **Effect** panel (on the Spells page); **Spell effects** | A run of frames (and its trail), or one strip |
 | Tiles | **Tiles** | 32×32 PNGs, or tileset sheets cut into 32×32 tiles |
 | Sounds | **Sounds** | WAV, MP3 or OGG, at most 5 MB |
+| The title picture | **Title picture** | One PNG: 800×600, or larger with the same shape |
 
 #### Item pictures
 
@@ -624,6 +626,9 @@ New tiles have no `member`; the World page's palette lists them with Classic's, 
 
 A publish is refused while content newly plays a sound nothing supplies (no pack has it and no upload will), and while it takes away an upload something still plays with no pack sound behind it. What already played a sound without a file is not held up by it (a Minimal world has none of the engine's sounds), but anything newly set to play it is: adding Classic's slot machine to a Minimal world asks for its `SlotMachine` and `cash` sounds first. The same checks refuse an **Undo** or taking a pack's version that would leave something silent. Players online load the new sounds with the publish: a replaced sound plays its new file from then on and never its old one (it is silent while the new file decodes, or if their browser cannot play it), and a sound already playing finishes. Older Safari cannot play OGG, so WAV or MP3 reach every player.
 
+#### Title picture
+
+**Show: Title picture** sets the picture behind **Load Character** and **New Character** on the title screen (the art row `screens` `TitleBackdrop`). It shows the picture players see now, a quarter of its size. Choose a PNG and **Use this picture**: it is uploaded and put in the draft, and every player on the title screen sees it once it is published (the title screen is redrawn, no reload needed). **Take out the upload** puts the installed packs' title picture back (or the engine's red curtains and Second Star Online logo, when no pack has one). The picture fills the 800×600 title screen: 800×600 (or 1600×1200) fits exactly, and a picture of another shape is centred and its edges cropped, never stretched. Its see-through pixels show black. The engine's logo is part of its own picture only, so a picture of your own carries your logo, if you want one. The buttons and credit lines (Game Rules, **The game's name**) are drawn over it with a dark shadow, so they read over light and busy pictures alike; leave the middle of the picture, where the buttons sit (about 240-560 across, 340-440 down at 800×600), and the bottom 60 pixels, where the credit lines sit, free of detail players need to see.
 ### The Publish Changes page
 
 **Control Panel → Publish Changes** (permission **Control Panel: edit content (items, creatures, NPCs, maps and the rest)**) is where the changes saved on the other content pages are reviewed and published. It opens on **Unpublished changes**; its other tabs are **History** and **Find problems**, and **Where it is used** appears while a row is open. Installed packs are on the [Packs](#the-packs-page) page, and pictures and sounds on [Pictures & Sounds](#the-pictures--sounds-page).

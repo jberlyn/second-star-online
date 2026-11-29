@@ -4576,6 +4576,40 @@ body {
 .title-credits .title-credit {
   white-space: nowrap;
 }
+/* A world's own title picture: it covers the stage, centred (its edges cropped rather than
+   stretched), and the choices and credits are shadowed so they read over any picture. */
+.title-backdrop.title-backdrop-own {
+  background-position: center;
+  background-size: cover;
+}
+.title-option.title-over-picture {
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.9)) drop-shadow(0 0 8px rgb(0 0 0 / 0.6));
+}
+.title-credits.title-over-picture {
+  color: #e6dcd8;
+  text-shadow:
+    -1px 0 #000,
+    1px 0 #000,
+    0 -1px #000,
+    0 1px #000,
+    0 0 4px #000,
+    0 0 10px rgb(0 0 0 / 0.8);
+}
+
+/* The Pictures & Sounds page's title picture: the stage at a quarter size. */
+.title-picture-shown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.title-picture-figure {
+  margin: 0 0 8px;
+}
+.title-picture-preview {
+  width: 200px;
+  height: 150px;
+  border: 1px solid var(--ui-line-strong);
+}
 
 /* The Content page's uploader (issue #29). */
 .art-uploader input[type="file"] {

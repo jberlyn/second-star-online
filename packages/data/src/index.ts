@@ -10,6 +10,8 @@ export type {
   ArtFrameId,
   ArtFx,
   ArtItem,
+  ArtScreen,
+  ArtScreenName,
   ArtSound,
   ArtSoundFormat,
   ArtTile,

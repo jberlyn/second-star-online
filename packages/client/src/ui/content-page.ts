@@ -81,6 +81,7 @@ import { createHouseArtPanel } from "./house-art.ts";
 import { createItemArtPicker, createItemPictures } from "./item-art.ts";
 import { createSounds } from "./sound-art.ts";
 import { createTiles } from "./tile-art.ts";
+import { createTitlePicture, TITLE_PICTURE_REF } from "./title-picture-art.ts";
 import { createWornArtPicker, createWornLayers } from "./worn-art.ts";
 
 /** What the page asks the server for (each answer comes back with its `seq`). */
@@ -1495,6 +1496,23 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
   } else {
     soundsSection.el.hidden = true;
   }
+  const titleSection = section(
+    "Title picture",
+    "The picture behind Load Character and New Character on the title screen. A PNG of 800×600, or larger with the same shape, fits exactly; another shape is centred and its edges cropped. The buttons and credit lines are drawn over it.",
+  );
+  const titlePicture = artOptions
+    ? createTitlePicture({
+        assets: artOptions.assets,
+        upload: (file) => artOptions.upload(file),
+        draft: (op, data) => awaitResult((s) => actions.draft(s, TITLE_PICTURE_REF, op, data)),
+        saved: () => refreshAll(),
+      })
+    : null;
+  if (titlePicture) {
+    titleSection.body.append(titlePicture.el);
+  } else {
+    titleSection.el.hidden = true;
+  }
   const refreshPictures = () => {
     if (pictures) {
       void askItemArt()
@@ -1656,6 +1674,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
         effectsSection.el,
         tilesSection.el,
         soundsSection.el,
+        titleSection.el,
         artSection.el,
       ],
     ],
@@ -1707,6 +1726,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
     ["Spell effects", effectsSection.el],
     ["Tiles", tilesSection.el],
     ["Sounds", soundsSection.el],
+    ["Title picture", titleSection.el],
     ["Upload files", artSection.el],
   ];
   const artSel = action(document.createElement("select"), "content-art-kind");
@@ -1776,7 +1796,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
   artRoot.append(
     pageHeading(
       "Pictures & Sounds",
-      "Every picture and sound the game uses: item pictures, worn pictures, creature bodies, spell effects, tiles and sounds. Upload your own to replace them: an upload goes into the draft, and players see it once it is published. To change one item's, creature's or spell's picture, its own page is easier.",
+      "Every picture and sound the game uses: item pictures, worn pictures, creature bodies, spell effects, tiles, sounds and the title picture. Upload your own to replace them: an upload goes into the draft, and players see it once it is published. To change one item's, creature's or spell's picture, its own page is easier.",
     ),
     artPick,
     picturesSection.el,
@@ -1785,6 +1805,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
     effectsSection.el,
     tilesSection.el,
     soundsSection.el,
+    titleSection.el,
     artSection.el,
   );
   showTab("publish");
@@ -1980,6 +2001,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
       }
     },
     published() {
+      titlePicture?.refresh();
       if (root.isConnected) {
         refreshAll();
       }

@@ -21,7 +21,7 @@ import {
 } from "@secondstaronline/data";
 
 import type { ArtFiles } from "../persistence/art-files.ts";
-import { type BuiltArt, fxTailHidden, nullRecord } from "./art.ts";
+import { type BuiltArt, fxTailHidden, nullRecord, SCREENS_DIR } from "./art.ts";
 
 /** Where a pack's art is served, under `/assets/`: `packs/<id>/<file>`. */
 export const PACK_ART_PREFIX = "packs/";
@@ -52,6 +52,7 @@ export function mergePackArt(
     atlas.sprites = nullRecord(atlas.sprites);
   }
   const sounds = nullRecord(engine.sounds);
+  const screens = nullRecord(engine.screens ?? {});
   for (const { id, art, prefix } of packs) {
     const base = prefix ?? `${PACK_ART_PREFIX}${id}/`;
     const v = prefix === undefined && art.inputHash ? `?v=${art.inputHash}` : "";
@@ -85,8 +86,14 @@ export function mergePackArt(
       }
       sounds[name.toLowerCase()] = `${base}${file}${v}`;
     }
+    for (const [name, file] of Object.entries(art.screens ?? {})) {
+      screens[name.toLowerCase()] = `${base}${file}${v}`;
+    }
   }
-  return { ...engine, atlases, sounds };
+  // Left out with none, so a world without its own screens is served the index it always was.
+  return Object.keys(screens).length > 0
+    ? { ...engine, atlases, sounds, screens }
+    : { ...engine, atlases, sounds };
 }
 
 /** A layer of the packs' art, in the order the served index lays them. */
@@ -185,8 +192,8 @@ export class ServedAssets {
   }
 
   /**
-   * An operator file by its path under `operator/`: a built sheet (`<group>-<hash>.png`) or an
-   * uploaded sound (`sounds/<hash>.<ext>`); or an upload as stored, under `uploads/`
+   * An operator file by its path under `operator/`: a built sheet (`<group>-<hash>.png`), an
+   * uploaded sound (`sounds/<hash>.<ext>`) or a whole-screen picture (`screens/<hash>.png`); or an upload as stored, under `uploads/`
    * (`art/<hash>.png`, `sounds/<hash>.<ext>`). Null when there is none.
    */
   file(path: string): { bytes: Uint8Array; type: string } | null {
@@ -202,6 +209,11 @@ export class ServedAssets {
       if (sheet) {
         return { bytes: sheet, type: "image/png" };
       }
+      if (rel.startsWith(SCREENS_DIR)) {
+        return Object.values(own.built.index.screens ?? {}).includes(rel)
+          ? this.stored(`art/${rel.slice(SCREENS_DIR.length)}`)
+          : null;
+      }
       return rel.startsWith("sounds/") && Object.values(own.built.index.sounds).includes(rel)
         ? this.stored(rel)
         : null;
@@ -213,6 +225,9 @@ export class ServedAssets {
         if (sheet) {
           return { bytes: sheet, type: "image/png" };
         }
+      }
+      if (rel.startsWith(SCREENS_DIR)) {
+        return this.stored(`art/${rel.slice(SCREENS_DIR.length)}`);
       }
       return this.stored(`sounds/${rel.startsWith("sounds/") ? rel.slice(7) : "-"}`);
     }

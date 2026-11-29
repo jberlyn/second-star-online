@@ -22,7 +22,7 @@ import {
   STAT_MIN,
 } from "@secondstaronline/shared";
 
-import { type Assets, drawSprite } from "../assets.ts";
+import { ASSETS_URL, type Assets, drawSprite } from "../assets.ts";
 import { type Sfx, SOUND } from "../sfx.ts";
 import { action } from "./action.ts";
 import { artImg, type StageItem } from "./stage.ts";
@@ -67,9 +67,9 @@ function label(cls: string, text: string): HTMLDivElement {
  * The title footer that stands where the original's unFun Games credits (Internal #250) were: the
  * world's credit lines (`bindings.json` `game.credits`; Classic's credit 1.6), none when it gives none.
  */
-function credits(): HTMLElement {
+function credits(over: boolean): HTMLElement {
   const d = document.createElement("div");
-  d.className = "title-credits";
+  d.className = over ? "title-credits title-over-picture" : "title-credits";
   for (const text of gameCredits()) {
     d.append(label("title-credit", text));
   }
@@ -85,35 +85,61 @@ function titleOption(
   variant: "load" | "new",
   actionId: string,
   onClick: () => void,
+  over: boolean,
 ): HTMLButtonElement {
   const b = hit(text, actionId, onClick);
   b.classList.add("title-option", variant);
+  b.classList.toggle("title-over-picture", over);
   return b;
 }
 
 const ui = (a: Assets, m: number) => a.ui("internal", m);
 
 /**
+ * The URL of the world's own title picture (`art.json` `screens` `TitleBackdrop`, served in the asset
+ * index), or null for the engine's.
+ */
+export function titlePictureUrl(a: Pick<Assets, "index">): string | null {
+  const screens = a.index.screens;
+  const file =
+    screens && Object.hasOwn(screens, "titlebackdrop") ? screens.titlebackdrop : undefined;
+  return file ? ASSETS_URL + file : null;
+}
+
+/**
  * The remade title: a full-stage red-curtain backdrop with the Second Star Online logo
  * (`title/title-backdrop.webp`, drawn by `.title-backdrop`, named for screen readers by the game's
  * name), the two working choices as art, and a footer with the world's credit lines (Classic's
- * credit the original). The original's Game Setup, Server Editor and Exit art is not shown.
+ * credit the original). The original's Game Setup, Server Editor and Exit art is not shown. A
+ * world's own title picture (`titlePictureUrl`) covers the stage in place of the backdrop, centred,
+ * and the choices and credits are shadowed so they read over any picture.
  */
 export function titleScreen(
-  _a: Assets,
+  a: Assets,
   go: { load(): void; create(): void; sound(s: Sfx): void },
 ): Screen {
+  const picture = titlePictureUrl(a);
   const backdrop = document.createElement("div");
   backdrop.className = "title-backdrop";
+  if (picture) {
+    backdrop.classList.add("title-backdrop-own");
+    backdrop.style.backgroundImage = `url(${JSON.stringify(picture)})`;
+  }
   backdrop.setAttribute("role", "img");
   backdrop.setAttribute("aria-label", gameName());
   const items: StageItem[] = [
     { el: backdrop, x: 0, y: 0, w: 800, h: 600, z: 1 },
     {
-      el: titleOption("Load Character", "load", "title-load-character", () => {
-        go.sound(SOUND.click);
-        go.load();
-      }),
+      el: titleOption(
+        "Load Character",
+        "load",
+        "title-load-character",
+        () => {
+          go.sound(SOUND.click);
+          go.load();
+        },
+        picture !== null,
+      ),
       x: 240,
       y: 341.5,
       w: 320,
@@ -121,17 +147,23 @@ export function titleScreen(
       z: 20,
     },
     {
-      el: titleOption("New Character", "new", "title-new-character", () => {
-        go.sound(SOUND.newCharacter);
-        go.create();
-      }),
+      el: titleOption(
+        "New Character",
+        "new",
+        "title-new-character",
+        () => {
+          go.sound(SOUND.newCharacter);
+          go.create();
+        },
+        picture !== null,
+      ),
       x: 240,
       y: 394,
       w: 320,
       h: 46,
       z: 20,
     },
-    { el: credits(), x: 200, y: 540, w: 400, h: 40, z: 2 },
+    { el: credits(picture !== null), x: 200, y: 540, w: 400, h: 40, z: 2 },
   ];
   return {
     items,

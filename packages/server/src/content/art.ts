@@ -56,6 +56,8 @@ import {
 import type { ArtFileExt, ArtFileKind, ArtFiles } from "../persistence/art-files.ts";
 import type { ContentProblem } from "./validate.ts";
 
+/** Where a built index names its whole-screen pictures: `screens/<hash>.png`. */
+export const SCREENS_DIR = "screens/";
 /** The largest file an upload may be. */
 export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 /** An uploaded image's largest side: an atlas sheet's. */
@@ -627,6 +629,22 @@ export class ArtLibrary {
       sounds[row.name.toLowerCase()] = `sounds/${row.file}.${row.format}`;
     }
 
+    // Whole-screen pictures are served as stored, not packed: the file only has to be a PNG.
+    const screens = nullRecord<string>();
+    for (const row of art.screens ?? []) {
+      const key = row.name.toLowerCase();
+      if (Object.hasOwn(screens, key)) {
+        problems.push({ where: where("screens", row.name), message: "two rows name this screen" });
+        continue;
+      }
+      const img = this.image(row.file);
+      if (typeof img === "string") {
+        problems.push({ where: where("screens", row.name), message: `the picture: ${img}` });
+        continue;
+      }
+      screens[key] = `${SCREENS_DIR}${row.file}.png`;
+    }
+
     // Two rows that make the same sprite (an FX run `a` with a trail, beside a run `xa`).
     const seen = new Map<string, Prepared>();
     const unique: Prepared[] = [];
@@ -696,7 +714,13 @@ export class ArtLibrary {
     return {
       built: {
         hash,
-        index: { version: 1, inputHash: hash, atlases, sounds },
+        index: {
+          version: 1,
+          inputHash: hash,
+          atlases,
+          sounds,
+          ...(Object.keys(screens).length > 0 ? { screens } : {}),
+        },
         sheets,
         rects,
       },

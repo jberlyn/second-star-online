@@ -1706,6 +1706,10 @@ export function runApp(
   // Art published (issue #29): the map's tile layers are drawn once per map, so new tiles redraw
   // them, and the Content page shows the publish (an art-only one leaves the store's hash as it was).
   assets.onReload((changed) => {
+    // The world's title picture may be new.
+    if (atTitle) {
+      toTitle();
+    }
     if (changed.includes("tiles") && model.map) {
       void playfield.setMap(model.map);
     }

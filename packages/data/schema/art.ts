@@ -138,6 +138,24 @@ export const artSoundSchema = z.strictObject({
   format: z.enum(ART_SOUND_FORMATS),
 });
 
+/**
+ * The engine's whole-screen pictures a world may replace, each served as its own file rather than
+ * packed into an atlas: `TitleBackdrop`, the title screen's picture behind Load Character and New
+ * Character (the engine's is 800×600 with the logo drawn in).
+ */
+export const ART_SCREEN_NAMES = ["TitleBackdrop"] as const;
+export type ArtScreenName = (typeof ART_SCREEN_NAMES)[number];
+
+/**
+ * A whole-screen picture (a PNG): drawn to cover the 800×600 stage, centred, so one of another
+ * shape loses its edges rather than being stretched. Its own alpha is kept: see-through pixels show
+ * the black behind.
+ */
+export const artScreenSchema = z.strictObject({
+  name: z.enum(ART_SCREEN_NAMES),
+  file: artFileSchema,
+});
+
 export const artDataSchema = z.strictObject({
   items: z.array(artItemSchema),
   paperdoll: z.array(artWornSchema),
@@ -145,6 +163,8 @@ export const artDataSchema = z.strictObject({
   fx: z.array(artFxSchema),
   tiles: z.array(artTileSchema),
   sounds: z.array(artSoundSchema),
+  /** Optional: a world without it draws the engine's own screens. */
+  screens: z.array(artScreenSchema).max(ART_SCREEN_NAMES.length).optional(),
 });
 
 export type ArtItem = z.infer<typeof artItemSchema>;
@@ -153,6 +173,7 @@ export type ArtBody = z.infer<typeof artBodySchema>;
 export type ArtFx = z.infer<typeof artFxSchema>;
 export type ArtTile = z.infer<typeof artTileSchema>;
 export type ArtSound = z.infer<typeof artSoundSchema>;
+export type ArtScreen = z.infer<typeof artScreenSchema>;
 export type ArtData = z.infer<typeof artDataSchema>;
 export type ArtTransparency = z.infer<typeof artTransparencySchema>;
 

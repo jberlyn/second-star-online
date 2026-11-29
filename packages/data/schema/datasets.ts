@@ -115,6 +115,7 @@ export const OPTIONAL_DATASETS: readonly SchemaDatasetId[] = [
 
 export {
   ART_FRAME_IDS,
+  ART_SCREEN_NAMES,
   ART_SOUND_FORMATS,
   type ArtData,
   type ArtSoundFormat,

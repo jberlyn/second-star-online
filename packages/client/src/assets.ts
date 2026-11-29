@@ -25,7 +25,7 @@ export interface Assets {
    * so no sprite is ever looked up in a sheet it is not on. Returns the groups that changed.
    */
   reload(): Promise<AtlasGroup[]>;
-  /** Runs `fn` after each reload that changed anything (redraws, the sounds). */
+  /** Runs `fn` after each reload that changed anything (redraws, the sounds, the title picture). */
   onReload(fn: (changed: AtlasGroup[], previous: AssetIndex) => void | Promise<void>): void;
 }
 
@@ -107,7 +107,9 @@ export async function loadAssets(fetchImpl: typeof fetch = fetch): Promise<Asset
         const changed = groups.filter(
           (g) => JSON.stringify(previous.atlases[g]) !== JSON.stringify(next.atlases[g]),
         );
-        const soundsChanged = JSON.stringify(previous.sounds) !== JSON.stringify(next.sounds);
+        const filesChanged =
+          JSON.stringify(previous.sounds) !== JSON.stringify(next.sounds) ||
+          JSON.stringify(previous.screens ?? {}) !== JSON.stringify(next.screens ?? {});
         // Groups in use load their new sheets before anything changes; the rest load on demand.
         const loaded = await Promise.all(
           changed
@@ -124,7 +126,8 @@ export async function loadAssets(fetchImpl: typeof fetch = fetch): Promise<Asset
           assets.sheets[g] = imgs;
           pending.set(g, Promise.resolve());
         }
-        if (changed.length > 0 || soundsChanged) {
+        // Sounds or whole-screen pictures alone change no sheet, but listeners redraw for them.
+        if (changed.length > 0 || filesChanged) {
           // Listeners that load something (the sounds) finish before the reload does.
           await Promise.all(listeners.map((fn) => fn(changed, previous)));
         }

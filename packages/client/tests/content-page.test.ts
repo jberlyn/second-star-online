@@ -1173,6 +1173,7 @@ describe("the Pictures & Sounds page (artEl)", () => {
       "Spell effects",
       "Tiles",
       "Sounds",
+      "Title picture",
       "Upload files",
     ]);
     const mine = [...p.el.querySelectorAll<HTMLElement>(".content-section h2")].map(
@@ -1196,6 +1197,27 @@ describe("the Pictures & Sounds page (artEl)", () => {
     sel.value = "Tiles";
     sel.dispatchEvent(new Event("change"));
     expect(visible()).toEqual(["Tiles"]);
+  });
+
+  test("Title picture shows what players see and puts the row in the draft", async () => {
+    const { p, $, last, settle } = page(noArt);
+    const section = [...p.artEl.querySelectorAll<HTMLElement>(".content-section")].find(
+      (x) => x.querySelector("h2")?.textContent === "Title picture",
+    ) as HTMLElement;
+    expect(section.querySelector("figcaption")?.textContent).toBe(
+      "Players see: the engine's picture",
+    );
+    $("title-picture-engine").click();
+    await settle();
+    const sent = last("draft");
+    expect(sent?.args).toEqual([
+      { dataset: "art", part: "screens", key: "TitleBackdrop" },
+      "remove",
+      null,
+    ]);
+    p.receive({ t: "contentResult", seq: sent?.seq ?? 0, ok: true, text: "Saved." });
+    await settle();
+    expect(section.querySelector(".content-status")?.textContent).toContain("In the draft");
   });
 
   test("with no art to draw them, only the uploads are offered", () => {

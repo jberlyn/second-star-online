@@ -37,6 +37,7 @@ export const KEYED_LISTS: Partial<Record<DatasetId, Record<string, string>>> = {
     fx: "name",
     tiles: "code",
     sounds: "name",
+    screens: "name",
   },
   balance: { spellEffects: "effect" },
   events: { counters: "name", offerings: "name", perks: "name" },
