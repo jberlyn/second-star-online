@@ -336,6 +336,15 @@ describe("saving skills (open skill count)", () => {
     expect(changes() - n).toBe(1 + 2);
   });
 
+  test("player kills are saved and loaded; a save without them keeps the saved count", () => {
+    const { id, progress } = newCharacter();
+    expect(findCharacterById(db, id)?.pvpKills).toBe(0);
+    saveProgress(db, id, { ...progress, pvpKills: 4 }, NOW);
+    expect(findCharacterById(db, id)?.pvpKills).toBe(4);
+    saveProgress(db, id, progress, NOW);
+    expect(findCharacterById(db, id)?.pvpKills).toBe(4);
+  });
+
   /** Installs Classic with its skills changed, runs `fn`, then puts Classic back. */
   const withSkills = (change: (skills: { skill: string }[]) => void, fn: () => void) => {
     const d = structuredClone(classicData) as ContentData;

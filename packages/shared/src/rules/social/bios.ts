@@ -10,7 +10,7 @@ import { type ContentStore, content, onContent } from "../../content/store.ts";
 import { skillValue } from "../core/fighter.ts";
 import { lingoEq, lingoWord } from "../core/lingo.ts";
 import { sexLabel } from "../progression/creation.ts";
-import { factionByKey } from "./factions.ts";
+import { factionByKey, pvpKillWords } from "./factions.ts";
 
 let B: ContentStore["social"]["bios"];
 type BioText = Exclude<keyof typeof B.texts, "male" | "female">;
@@ -70,10 +70,16 @@ export function bioClassLine(skills: readonly number[], classCode: number): stri
  * The score: every skill on its list (`bios.score.counted`: 33 skills), HPmax and SPmax summed,
  * with no cap. 1.6's second sum line assigned to a
  * misspelt variable, so Lumberjacking, Archery, Blessing, Musicianship, Illusion, Punch, Fire and
- * Wind never counted (a bug fixed).
+ * Wind never counted (a bug fixed). A world that adds player kills to the score
+ * (`social.murder.pvpKills.score`) adds `pvpKills`.
  */
-export function bioScore(skills: readonly number[], hpMax: number, spMax: number): number {
-  let sum = 0;
+export function bioScore(
+  skills: readonly number[],
+  hpMax: number,
+  spMax: number,
+  pvpKills = 0,
+): number {
+  let sum = pvpKillWords()?.score ? pvpKills : 0;
   for (const name of B.score.counted) {
     if (name === "HPmax") {
       sum += hpMax;
@@ -113,6 +119,8 @@ export interface BioSource {
   bodyItem: string;
   /** The TempSave `Vehicle` field is not empty. */
   inVehicle: boolean;
+  /** Player kills counted (`social.murder.pvpKills`); absent for none. */
+  pvpKills?: number;
 }
 
 /** The 11 ":"-items of the `*@*` reply after its first word. */
@@ -120,7 +128,8 @@ export type BioItems = readonly string[];
 
 /**
  * The bio reply: `<name> <lastname>:<title>:<sex>:<level>:<profile>:<body>:<medals>:<score>:<guild
- * line>:<faction line>:<murder line>`. Then the disguises, the later winning: a tree body is
+ * line>:<faction line>:<murder line>`, then the player kills where the world counts them
+ * (`social.murder.pvpKills`). Then the disguises, the later winning: a tree body is
  * `A Tree:::::80`; out of a vehicle the Robe of Invisibility is `????::::::`.
  */
 export function giveBio(s: BioSource): BioItems {
@@ -142,10 +151,11 @@ export function giveBio(s: BioSource): BioItems {
     s.profile,
     s.body === null ? "" : String(s.body),
     s.medals,
-    String(bioScore(s.skills, s.hpMax, s.spMax)),
+    String(bioScore(s.skills, s.hpMax, s.spMax, s.pvpKills ?? 0)),
     guild,
     faction,
     s.wanted ? tx("murderer") : "",
+    ...(pvpKillWords() ? [String(s.pvpKills ?? 0)] : []),
   ];
 }
 
@@ -176,6 +186,11 @@ export function drawProfile(items: BioItems, viewer: string): DrawnBio {
     fill(tx("sex"), "TEXT", sex),
     fill(tx("score"), "TEXT", item(8)),
   ];
+  // The player kills, after the score, where the world counts them.
+  const kills = pvpKillWords();
+  if (kills && items.length >= 12) {
+    bio.push(kills.bio.replace("{N}", item(12)));
+  }
   for (const n of [9, 10, 11]) {
     if (item(n) !== "") {
       bio.push(item(n));

@@ -18,6 +18,7 @@ import {
 
 import { fighterOf } from "../monsters/attack.ts";
 import { joinByEffect } from "../social/factions.ts";
+import { clearMurder } from "../social/murder.ts";
 import type { Outgoing, Player, World } from "./world.ts";
 
 const say = (p: Player, text: string): Outgoing => ({
@@ -96,6 +97,12 @@ export function makeEffects(world: World, p: Player, plan: EffectPlan): Outgoing
     p.progressSaveDue = true;
   }
   if (plan.faction !== null) {
+    p.progressSaveDue = true;
+  }
+  // A pardon clears the murder flag as a staff /pardon does (not jail), and is saved.
+  if (plan.pardon !== null) {
+    clearMurder(p);
+    out.push(say(p, plan.pardon));
     p.progressSaveDue = true;
   }
   return out;

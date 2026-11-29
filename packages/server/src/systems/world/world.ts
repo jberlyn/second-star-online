@@ -43,6 +43,7 @@ import {
   type MapView,
   type MonsterView,
   mapWalkGrid,
+  murdererGlow,
   NO_EQUIPMENT,
   NO_FACTION,
   NO_FOG,
@@ -341,6 +342,11 @@ export interface CharacterState {
   factionCount: number;
   /** `gnL`: wanted for murder. */
   wanted: boolean;
+  /**
+   * Player kills counted where the world counts them (`social.murder.pvpKills`): one per kill that
+   * flagged this character. Absent for none.
+   */
+  pvpKills?: number;
   /** The O-O-O respawn point, or null for the operator's setting. */
   respawn: { mapId: string; x: number; y: number } | null;
   /** Gold (file field 1) and the 15 bag lines. */
@@ -587,6 +593,11 @@ export interface Player {
    * progress save writes: the intent's handler saves it with the bag, in one transaction.
    */
   progressSaveDue: boolean;
+  /**
+   * Whether the map was last told this player glows red as a murderer (the `murderer` event,
+   * `social.murder.glow`). Absent when not.
+   */
+  murdererShown?: true;
   /**
    * The container the window is on (`Cauldron#n`, a carried Crate or Cabinet; 1.6 kept it in its
    * last-chest name): the window's OK withdraws from it. `shown` is the list the window was last
@@ -1331,6 +1342,11 @@ export function hungerKey(h: HungerView | null): string {
   return h ? `${h.state}/${h.percent ?? ""}/${h.value ?? ""}` : "-";
 }
 
+/** Whether `p` glows red to everyone: wanted for murder where murderers glow (`social.murder.glow`). */
+export function glowsRed(p: Player): boolean {
+  return p.char.wanted && murdererGlow();
+}
+
 export function playerView(p: Player): PlayerView {
   const [dx, dy] = FACING_DELTA[p.facing];
   return {
@@ -1346,6 +1362,7 @@ export function playerView(p: Player): PlayerView {
     ...(p.craft.shown && (craftingInPlace(p) || recipeRunning(p))
       ? { crafting: true as const }
       : {}),
+    ...(glowsRed(p) ? { murderer: true as const } : {}),
   };
 }
 

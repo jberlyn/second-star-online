@@ -477,6 +477,24 @@ export const socialDataSchema = z
       pardoned: z.strictObject({ text: z.string(), sender: z.string() }),
       pardoning: z.strictObject({ text: z.string(), rule }),
       flagRule: z.strictObject({ rule }),
+      /** A character wanted for murder who dies loses one level; `text` is said. Left out: none. */
+      levelLoss: z.strictObject({ text: z.string().trim().min(1).max(200) }).optional(),
+      /** A character wanted for murder cannot use the bank; `text` is said. Left out: banks serve them. */
+      bankRefused: z.strictObject({ text: z.string().trim().min(1).max(200) }).optional(),
+      /** Characters wanted for murder glow red to every player. Left out: no glow (1.6). */
+      glow: z.literal(true).optional(),
+      /**
+       * Each character's player kills are counted: one for each kill that makes (or keeps) its
+       * killer wanted. `stats` labels the count on the Stats tab, `bio` is its Bio line (`{N}` the
+       * count), and `score` adds it to the Bio and high-score score. Left out: nothing is counted.
+       */
+      pvpKills: z
+        .strictObject({
+          stats: z.string().trim().min(1).max(40),
+          bio: z.string().trim().min(1).max(80),
+          score: z.literal(true).optional(),
+        })
+        .optional(),
     }),
     questReplies: z.strictObject({
       give: z.strictObject({

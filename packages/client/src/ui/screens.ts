@@ -9,6 +9,7 @@
  */
 import {
   CREATION_POINTS,
+  fixedCreation,
   headsOf,
   nextHead,
   prevHead,
@@ -245,11 +246,18 @@ export function creationScreen(
     dex: STAT_MIN,
   };
   const items: StageItem[] = [];
+  // A world that makes every character from one template (`creation.fixed`): no stats or class
+  // to pick, only a name, a sex and a head; the server makes the rest.
+  const fixed = fixedCreation();
+  let fixedClass = "";
   const points = () => CREATION_POINTS - (v.str + v.sta + v.int + v.wis + v.dex - 5 * STAT_MIN);
   const pointsLabel = label("cc-points", "");
   const bars: HTMLImageElement[] = [];
   const nums: HTMLDivElement[] = [];
   const refreshStats = () => {
+    if (fixed) {
+      return;
+    }
     pointsLabel.textContent = `Points remaining: ${points()}`;
     STAT_ROWS.forEach((row, i) => {
       const val = v[row.key];
@@ -268,7 +276,20 @@ export function creationScreen(
     z: 1,
     art: true,
   });
+  if (fixed) {
+    // Over the stat rows, which have nothing to set: what the world gives everyone.
+    const note = label("cc-fixed", "");
+    note.setAttribute("role", "note");
+    const cls = START_CLASSES.find((c) => c.code === fixed.classCode)?.label ?? "";
+    note.textContent = `Every new character starts the same${cls ? `, as a ${cls}` : ""}. Choose a name, a sex and a head.`;
+    fixedClass = cls;
+    // The backdrop's stat bars and their names, covered (its x 112-418, y 147-272).
+    items.push({ el: note, x: 112, y: 147, w: 306, h: 125, z: 30 });
+  }
   STAT_ROWS.forEach((row, i) => {
+    if (fixed) {
+      return;
+    }
     const bar = artImg(ui(a, 183));
     bars.push(bar);
     items.push({ el: bar, x: 0, y: row.y - 6, w: 145, h: 13, z: 0 });
@@ -296,7 +317,9 @@ export function creationScreen(
     items.push({ el: inc, x: 282, y: row.y - 10, w: 19, h: 19, z: 100 });
     items.push({ el: dec, x: 116, y: row.y - 10, w: 19, h: 19, z: 100 });
   });
-  items.push({ el: pointsLabel, x: 136, y: 257, w: 146, h: 16, z: 38 });
+  if (!fixed) {
+    items.push({ el: pointsLabel, x: 136, y: 257, w: 146, h: 16, z: 38 });
+  }
 
   // Body preview (Internal #159) and the chosen head (Characters HEAD<n>-F2-S).
   const preview = document.createElement("canvas");
@@ -354,6 +377,11 @@ export function creationScreen(
   const offered = START_CLASSES;
   const classRadios = offered.map(() => radio());
   const applyClass = (c: (typeof offered)[number] | undefined) => {
+    if (fixed) {
+      v.classCode = fixed.classCode;
+      Object.assign(v, fixed.stats);
+      return;
+    }
     v.classCode = c?.code ?? 1;
     if (c?.recommendedStats) {
       Object.assign(v, c.recommendedStats);
@@ -448,8 +476,20 @@ export function creationScreen(
       100,
     );
   });
-  // Above the backdrop (channel 1), so a scrolling list's bar shows; its rows keep their order.
-  items.push({ el: classList, x: 524, y: 223, w: 110, h: CLASS_ROWS * CLASS_ROW_H + 3, z: 22 });
+  // Above the backdrop (channel 1), so a scrolling list's bar shows; its rows keep their order. A
+  // template world has no class to pick: the list is covered.
+  if (fixed) {
+    items.push({
+      el: label("cc-classes cc-fixed-class", fixedClass),
+      x: 524,
+      y: 223,
+      w: 110,
+      h: CLASS_ROWS * CLASS_ROW_H + 3,
+      z: 22,
+    });
+  } else {
+    items.push({ el: classList, x: 524, y: 223, w: 110, h: CLASS_ROWS * CLASS_ROW_H + 3, z: 22 });
+  }
 
   const name = field("text", "Name");
   name.maxLength = 20;

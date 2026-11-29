@@ -587,11 +587,17 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             },
             "Wanted only: characters wanted for murder. Killed by a player: anyone another player kills, and wanted characters however they die. Everyone: every death outside an arena, as in 1.6. A faction member killed on a PvP map drops the faction's head whatever this says, and a role with the drop-on-every-death permission always drops.",
           ),
-          choiceField(["kind"], "What drops", BALANCE_DROP_KIND, {
-            either: "Gold or an item",
-            gold: "Gold only",
-            items: "Items only",
-          }),
+          choiceField(
+            ["kind"],
+            "What drops",
+            BALANCE_DROP_KIND,
+            {
+              either: "Gold or an item",
+              gold: "Gold only",
+              items: "Items only",
+            },
+            "Gold only: a death never drops an item, only gold.",
+          ),
           field(
             ["goldCap"],
             "Most gold dropped",
@@ -606,6 +612,26 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             BALANCE_LIMITS.level,
             "Protects new players' first gear; not a character wanted for murder. 0 protects no one.",
           ),
+          {
+            ...field(
+              ["goldShare", "percent"],
+              "Share of gold dropped (percent)",
+              "count",
+              BALANCE_LIMITS.goldPercent,
+              "Fill both share boxes to use a share of the purse instead of 1.6's rule: a character wanted for murder drops all their gold, anyone else a random amount up to this share of theirs. The cap above then does nothing. Leave both empty for 1.6's rule.",
+            ),
+            optional: true,
+          },
+          {
+            ...field(
+              ["goldShare", "above"],
+              "Share: only when carrying more than",
+              "count",
+              BALANCE_LIMITS.goldCap,
+              "Gold. Someone not wanted carrying this much or less drops no gold. 0 for everyone.",
+            ),
+            optional: true,
+          },
           field(
             ["lootDecaySeconds"],
             "Monster loot lasts",

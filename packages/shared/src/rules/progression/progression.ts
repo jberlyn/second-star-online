@@ -193,6 +193,32 @@ export function checkLevelUp(
 }
 
 /**
+ * One level lost (a world's murderer death rule, `social.murder.levelLoss`): the level falls by one,
+ * never below 1, taking off what the level gave (the balance row's or the class's `hpPerLevel` and
+ * `spPerLevel`, HPmax never below 1 nor SPmax below 0, HP and SP no more than them). The XP within
+ * the level is kept, short of what the lower level takes so it does not level straight back.
+ * Returns whether a level was lost.
+ */
+export function loseLevel(v: Vitals, classCode?: number): boolean {
+  if (v.level <= 1) {
+    return false;
+  }
+  const l = content().balance.levels;
+  const hpPer = classPerk(classCode, "hpPerLevel") ?? l.hpPerLevel;
+  const spPer = classPerk(classCode, "spPerLevel") ?? l.spPerLevel;
+  v.level -= 1;
+  v.expNeeded = levelCost(v.level, l);
+  if (v.expNeeded > 0) {
+    v.exp = Math.max(0, Math.min(v.exp, v.expNeeded - 1));
+  }
+  v.hpMax = Math.max(1, v.hpMax - hpPer);
+  v.spMax = Math.max(0, v.spMax - spPer);
+  v.hp = Math.min(v.hp, v.hpMax);
+  v.sp = Math.min(v.sp, v.spMax);
+  return true;
+}
+
+/**
  * A saved character under the world's curve now (issue #42): an operator who changes the curve
  * keeps every character's level and the XP they hold within it. The XP the level takes is worked
  * out again, and XP that now reaches it levels them at once, as a kill would (each level adding

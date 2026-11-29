@@ -282,6 +282,25 @@ export const classesWords: WordBook = {
   },
   // An old 1.6 counter saved with each new character, which nothing in play reads.
   "creation.otherFields.breakCount": { hidden: true },
+  "creation.fixed": {
+    label: "Every new character starts the same",
+    help: "Players pick only a name, a sex and a head: the creation screen hides the class list and the stat points, and every character gets the class, stats and skill level below (and the starting bag, kit and gold as anyone would). 1.6 let players choose.",
+  },
+  "creation.fixed.classCode": {
+    label: "Class",
+    help: "One of the starting classes above, by number. Its starting kit is given.",
+    names: "class",
+  },
+  "creation.fixed.stats": { label: "Stats", help: "Each from 1 to 20." },
+  "creation.fixed.stats.str": { label: "Strength" },
+  "creation.fixed.stats.sta": { label: "Stamina" },
+  "creation.fixed.stats.dex": { label: "Mysticism" },
+  "creation.fixed.stats.int": { label: "Intelligence" },
+  "creation.fixed.stats.wis": { label: "Wisdom" },
+  "creation.fixed.skills": {
+    label: "Every skill starts at",
+    help: "Leave empty for the class's starting skills.",
+  },
 
   // Weapon skills: what a weapon trains.
   skillGain: { label: "Weapon skills" },

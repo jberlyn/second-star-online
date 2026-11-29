@@ -1888,6 +1888,7 @@ export function runApp(
       case "sheet":
         panel.setStats(msg.stats);
         panel.setSkills(msg.skills, msg.xp);
+        panel.setPvpKills(msg.pvpKills);
         return;
       case "permissions":
         // Sent at entry and whenever your role or its definition changes.

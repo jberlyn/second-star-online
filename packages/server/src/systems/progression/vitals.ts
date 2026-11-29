@@ -19,6 +19,8 @@ import {
   hungerTick,
   invDelSlot,
   lingoEq,
+  loseLevel,
+  murderLevelLossLine,
   NO_FACTION,
   pickArenaExit,
   type Rng,
@@ -236,6 +238,11 @@ export function checkDeath(room: Room, p: Player, rng: Rng, drop?: DeathDropCtx)
       p.invDirty = true;
       out.push(...io.out);
     }
+  }
+  // A world may take a level from a murderer who dies (`social.murder.levelLoss`; Classic: none).
+  const levelLine = p.char.wanted ? murderLevelLossLine() : null;
+  if (levelLine !== null && loseLevel(v, p.char.classCode)) {
+    lines.push(levelLine);
   }
   const exile = exileAtDeath({ key: p.char.faction.key, count: p.char.factionCount }, v.hpMax);
   if (exile) {

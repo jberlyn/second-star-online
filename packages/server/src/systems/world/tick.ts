@@ -39,6 +39,7 @@ import {
   lootDecaySeconds,
   MODERATION_TEXT,
   neighbourMapName,
+  pvpKillWords,
   type Rng,
   STEPFRAMES_PER_FRAME,
   skillsByKey,
@@ -91,7 +92,7 @@ import { journalTick, questMarks } from "../quests/quests.ts";
 import { lightningOn, scoreKill } from "../social/assassin.ts";
 import { aqsToMap, loyaltyFrame } from "../social/factions.ts";
 import { submitHighScore } from "../social/highscores.ts";
-import { flagKiller } from "../social/murder.ts";
+import { flagKiller, murdererShownChange } from "../social/murder.ts";
 import {
   holdDefenseStep,
   morphStep,
@@ -640,6 +641,11 @@ export function tick(world: World, deps: TickDeps): TickResult {
       if (ev) {
         all(ev);
       }
+      // A murderer's red glow came or went (`social.murder.glow`; Classic has none).
+      const glow = murdererShownChange(p);
+      if (glow) {
+        all(glow);
+      }
     }
     if (slotEvent || (world.tickNo % SLOT_SAVE_TICKS === 0 && map.slots.some((s) => s.dirty))) {
       slotSaves.add(map);
@@ -775,11 +781,27 @@ export function tick(world: World, deps: TickDeps): TickResult {
     // The sheet shows the stats played with: allocated plus the held medals' points.
     const stats = statsOf(p);
     const xp = xpByKey(p.char.skills, p.char.skillXp, p.char.faction, p.char.classCode);
-    const sheet = JSON.stringify(xp ? [stats, p.char.skills, xp] : [stats, p.char.skills]);
+    // The player-kill count, where the world counts them (`social.murder.pvpKills`).
+    const kills = pvpKillWords() ? (p.char.pvpKills ?? 0) : undefined;
+    const sheet = JSON.stringify([
+      stats,
+      p.char.skills,
+      ...(xp ? [xp] : []),
+      ...(kills === undefined ? [] : [{ kills }]),
+    ]);
     if (sheet !== p.lastSheet) {
       p.lastSheet = sheet;
       const skills = skillsByKey(p.char.skills);
-      out.push({ to: p.id, msg: { t: "sheet", stats, skills, ...(xp ? { xp } : {}) } });
+      out.push({
+        to: p.id,
+        msg: {
+          t: "sheet",
+          stats,
+          skills,
+          ...(xp ? { xp } : {}),
+          ...(kills === undefined ? {} : { pvpKills: kills }),
+        },
+      });
     }
     if (p.invSaveDue) {
       p.invSaveDue = false;

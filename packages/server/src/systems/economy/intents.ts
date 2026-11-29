@@ -7,6 +7,7 @@ import {
   content,
   displayName,
   lingoEq,
+  murderBankRefusal,
   type PromotionChange,
   type PromotionState,
   promoteClass,
@@ -341,6 +342,11 @@ export function bankChat(npcs: NpcStore, p: Player, text: string): Outgoing[] {
   }
   if (!canBank(npcs, p.map)) {
     return [tell(p, BANK_TEXT.cannot)];
+  }
+  // A world may close its banks to murderers (`social.murder.bankRefused`; Classic: open).
+  const refused = p.char.wanted ? murderBankRefusal() : null;
+  if (refused !== null) {
+    return [tell(p, refused)];
   }
   const r = runBank(cmd, p.char.gold, p.char.bank);
   if (r.bank !== p.char.bank || r.gold !== p.char.gold) {

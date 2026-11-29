@@ -47,6 +47,7 @@ import {
   PAPERDOLL_SIZE,
   paperdollLayers,
   portraitLayers,
+  pvpKillWords,
   skillPageOrder,
   xpShown,
 } from "@secondstaronline/shared";
@@ -118,6 +119,11 @@ export interface Panel {
   setLevel(level: number): void;
   /** The Stats tab's Hunger line, from the server's vitals: absent when the world hides it. */
   setHunger(hunger: HungerView | undefined): void;
+  /**
+   * The Stats tab's player-kill line, from the sheet, where the world counts them
+   * (`social.murder.pvpKills`): absent hides it.
+   */
+  setPvpKills(kills: number | undefined): void;
   resetCharacter(): void;
   /** Every skill's value by skill key. */
   setSkills(
@@ -537,6 +543,17 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
   hungerLine.hidden = true;
   hungerLine.setAttribute("role", "status");
   at(hungerLine, 613, 306, 143, 16);
+  // Player kills, where the world counts them: the next line, or Hunger's when that is hidden.
+  const killsLine = field("", "pvp-kills-line");
+  killsLine.hidden = true;
+  killsLine.setAttribute("role", "status");
+  let kills: number | undefined;
+  const placeKills = () => {
+    const words = pvpKillWords();
+    killsLine.hidden = kills === undefined || !words;
+    killsLine.textContent = kills !== undefined && words ? `${words.stats}: ${kills}` : "";
+    at(killsLine, 613, hungerLine.hidden ? 306 : 324, 143, 16);
+  };
   // The head: drawn on a paperdoll-sized canvas, then cropped to its drawn pixels and centred
   // on the icon column and the Level row.
   const head = document.createElement("canvas");
@@ -546,7 +563,7 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
   head.width = 0;
   head.height = 0;
   at(head, ICON_X + ICON_W / 2, LEVEL_MID, 0, 0);
-  statsPage.append(head, levelValue, levelLabel, ...icons, labels, values, hungerLine);
+  statsPage.append(head, levelValue, levelLabel, ...icons, labels, values, hungerLine, killsLine);
   const drawHead = () => {
     const paint = () => {
       if (!inventory) {
@@ -1216,6 +1233,8 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
       levelValue.textContent = "";
       hungerLine.hidden = true;
       hungerLine.textContent = "";
+      kills = undefined;
+      placeKills();
       values.textContent = "";
       gold.textContent = "";
       goldButton.setAttribute("aria-label", GOLD_LABEL);
@@ -1233,6 +1252,11 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
     setHunger(h) {
       hungerLine.hidden = !h;
       hungerLine.textContent = h ? hungerText(h) : "";
+      placeKills();
+    },
+    setPvpKills(n) {
+      kills = n;
+      placeKills();
     },
     setSkills(skills, xp = {}) {
       const rows = skillPageOrder(content().classes).filter((s) => !s.hidden);

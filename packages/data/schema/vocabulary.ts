@@ -146,6 +146,16 @@ export const warpEffectSchema = z.strictObject({
   y: z.number().int().min(1).max(12),
 });
 
+/**
+ * The character is no longer wanted for murder, as a staff `/pardon` clears it (and, where murderers
+ * glow red, the glow goes). It does not free anyone from jail. `text` is said to them (the engine's
+ * own line when left out), wanted or not.
+ */
+export const pardonEffectSchema = z.strictObject({
+  pardon: z.literal(true),
+  text: z.string().trim().min(1).max(200).optional(),
+});
+
 /** An effect: one of the shapes above, told apart by the fields only it has. */
 export const effectSchema = z.union([
   counterEffectSchema,
@@ -156,6 +166,7 @@ export const effectSchema = z.union([
   skillLevelsEffectSchema,
   factionEffectSchema,
   warpEffectSchema,
+  pardonEffectSchema,
 ]);
 
 export type Condition = z.infer<typeof conditionSchema>;

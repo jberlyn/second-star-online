@@ -763,7 +763,8 @@ function oldCharacterRow(r: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const id = FACTION_ORDER.indexOf(String(r.faction) as (typeof FACTION_ORDER)[number]) + 1;
   for (const [k, v] of Object.entries(r)) {
-    if (k === "faction") {
+    // A character with no player kills reads as it did before they were counted.
+    if (k === "faction" || (k === "pvp_kills" && v === 0)) {
       continue;
     }
     if (k === "faction_count") {

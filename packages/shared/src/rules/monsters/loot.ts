@@ -52,6 +52,11 @@ export interface DeathDropRules {
   goldCap: number;
   /** A character below this level drops nothing unless wanted; 0 for none. */
   minLevel: number;
+  /**
+   * A share-of-the-purse gold rule in place of 1.6's: a wanted character drops all their gold,
+   * anyone else `random(floor(gold × percent / 100))` while holding more than `above`. Absent: 1.6.
+   */
+  goldShare?: { percent: number; above: number };
 }
 
 /** SSO's defaults: only a wanted character drops, gold or an item, as 1.6 chose it. */
@@ -65,7 +70,13 @@ export const DEFAULT_DEATH_DROPS: DeathDropRules = {
 /** The world's death-drop rules: the balance row `drops` (Server Settings before issue #19). */
 export function balanceDeathDrops(): DeathDropRules {
   const d = content().balance.drops;
-  return { who: d.who, kind: d.kind, goldCap: d.goldCap, minLevel: d.minLevel };
+  return {
+    who: d.who,
+    kind: d.kind,
+    goldCap: d.goldCap,
+    minLevel: d.minLevel,
+    ...(d.goldShare ? { goldShare: { ...d.goldShare } } : {}),
+  };
 }
 
 /** Seconds monster loot lasts on the ground: the balance row `drops.lootDecaySeconds`. */
@@ -104,7 +115,10 @@ export function dropsOnDeath(who: DeathDropVictim, rules: DeathDropRules): boole
  * `rules` decide, and the default is a wanted character's death only). No draws when it does not
  * drop. Then `random(2)` gold-or-item when gold > 0 and the kind allows both; the item branch
  * `random(items)` over the bag's non-crystal lines, or the gold branch `random(gold)`, redrawn as
- * `random(cap)` over the cap unless wanted. Nothing drops aboard a vehicle, after the same draws.
+ * `random(cap)` over the cap unless wanted. With a `goldShare` rule the gold branch is instead all
+ * of a wanted character's gold, or `random(floor(gold × percent / 100))` for anyone else holding
+ * more than `above` (nothing, with no draw, at or below it). Nothing drops aboard a vehicle, after
+ * the same draws.
  */
 export function rollDeathDrop(who: DeathDropVictim, rules: DeathDropRules, rng: Rng): DeathDrop {
   if (!dropsOnDeath(who, rules)) {
@@ -129,9 +143,34 @@ export function rollDeathDrop(who: DeathDropVictim, rules: DeathDropRules, rng: 
     }
     return { kind: "item", slot };
   }
+  if (rules.goldShare) {
+    const amount = goldShareDrop(who.gold, who.wanted, rules.goldShare, rng);
+    return who.inVehicle || amount <= 0 ? { kind: "none" } : { kind: "gold", amount };
+  }
   let amount = rng.random(who.gold);
   if (!who.wanted && rules.goldCap > 0 && amount > rules.goldCap) {
     amount = rng.random(rules.goldCap);
   }
   return who.inVehicle ? { kind: "none" } : { kind: "gold", amount };
+}
+
+/**
+ * The share-of-the-purse gold drop: all of a wanted character's gold; for anyone else nothing at or
+ * below `above`, else `random(floor(gold × percent / 100))` (1 to that share; nothing, with no
+ * draw, when the share rounds down to 0).
+ */
+export function goldShareDrop(
+  gold: number,
+  wanted: boolean,
+  share: { percent: number; above: number },
+  rng: Rng,
+): number {
+  if (wanted) {
+    return gold;
+  }
+  if (gold <= share.above) {
+    return 0;
+  }
+  const most = Math.floor((gold * share.percent) / 100);
+  return most >= 1 ? rng.random(most) : 0;
 }

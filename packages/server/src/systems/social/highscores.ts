@@ -16,7 +16,7 @@ export function submitHighScore(world: World, p: Player): void {
     return;
   }
   const v = p.char.vitals;
-  const points = highScorePoints(p.char.skills, v.hpMax, v.spMax);
+  const points = highScorePoints(p.char.skills, v.hpMax, v.spMax, p.char.pvpKills ?? 0);
   const next = rankHighScore(world.highScores, { id: p.id, name: p.name, points }, SCORES_SIZE);
   if (next) {
     world.highScores = next;

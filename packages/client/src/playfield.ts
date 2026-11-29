@@ -82,6 +82,9 @@ export const FLOATIE_FONT = "bold 12px Arial, Helvetica, sans-serif";
 
 export const PLAYFIELD_W = MAP_WIDTH * 32;
 export const PLAYFIELD_H = MAP_HEIGHT * 32;
+/** The red glow around a murderer (`social.murder.glow`). */
+const MURDERER_GLOW = "rgba(255, 32, 32, 0.95)";
+
 /** Layer-4 shadows are blended at 70 of 255. */
 export const SHADOW_ALPHA = 70 / 255;
 
@@ -387,7 +390,7 @@ export function createPlayfield(assets: Assets): Playfield {
        * A character: the paperdoll, or after a body change the `Chars` body member
        * `<body>-<frame>-<dir>`; the cast frame is the attack frame.
        */
-      const character = (
+      const plain = (
         head: number,
         equip: Equipment | undefined,
         body: number | null,
@@ -406,6 +409,20 @@ export function createPlayfield(assets: Assets): Playfield {
               px,
               py,
             );
+      /** A character, glowing red when wanted for murder where murderers glow. */
+      const character = (glow: boolean, ...args: Parameters<typeof plain>) => {
+        if (!glow) {
+          plain(...args);
+          return;
+        }
+        // Two passes with the shadow on: one alone is too faint over grass.
+        ctx.save();
+        ctx.shadowColor = MURDERER_GLOW;
+        ctx.shadowBlur = 6;
+        plain(...args);
+        plain(...args);
+        ctx.restore();
+      };
       const self = model.self;
       if (self) {
         const len = lenOf(self.body);
@@ -419,7 +436,16 @@ export function createPlayfield(assets: Assets): Playfield {
           self.stepFrames,
         );
         const draw = () =>
-          character(self.head, model.inv?.equip, self.body, frame, self.facing, px, py);
+          character(
+            self.murderer === true,
+            self.head,
+            model.inv?.equip,
+            self.body,
+            frame,
+            self.facing,
+            px,
+            py,
+          );
         if (vehicleOfBody(self.body)) {
           riders.push(draw);
         } else {
@@ -434,7 +460,8 @@ export function createPlayfield(assets: Assets): Playfield {
         // A step always starts one tile behind the destination, toward its facing.
         const { px, py } = walkerPixel(p.x, p.y, p.facing, p.frames, lenOf(p.body));
         const frame = shownFrame(model, p.body, p.facing, p.atkAnim, p.spellAnim, p.frames);
-        const draw = () => character(p.head, p.equip, p.body, frame, p.facing, px, py);
+        const draw = () =>
+          character(p.murderer === true, p.head, p.equip, p.body, frame, p.facing, px, py);
         if (vehicleOfBody(p.body)) {
           riders.push(draw);
         } else {

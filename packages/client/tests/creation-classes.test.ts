@@ -180,3 +180,28 @@ test("other sexes come from content, written over the backdrop's words, scrollin
     installContent(buildContentStore(classicData));
   }
 });
+
+test("a creation template hides the stats and the class list; the player picks a name, sex and head", () => {
+  const d = structuredClone(classicData) as ContentData;
+  d.classes.creation.fixed = {
+    classCode: 1,
+    stats: { str: 20, sta: 1, dex: 20, int: 13, wis: 1 },
+    skills: 1,
+  };
+  installContent(buildContentStore(d));
+  try {
+    const { sent, press, els, list } = screen();
+    expect(list).toBeUndefined();
+    expect(els.some((e) => e.classList.contains("cc-points"))).toBe(false);
+    expect(els.some((e) => e.getAttribute("aria-label") === "More str")).toBe(false);
+    expect(els.some((e) => e.getAttribute("aria-label") === "Ranger")).toBe(false);
+    expect(els.find((e) => e.classList.contains("cc-fixed"))?.textContent).toContain("Fighter");
+    // Head and sex still choose.
+    expect(els.some((e) => e.getAttribute("aria-label") === "Next head")).toBe(true);
+    press("Female");
+    press("OK");
+    expect(sent[0]).toMatchObject({ sex: 2, classCode: 1, str: 20, sta: 1, dex: 20, int: 13 });
+  } finally {
+    installContent(buildContentStore(classicData));
+  }
+});

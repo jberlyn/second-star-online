@@ -147,6 +147,11 @@ export interface PlayerView {
   body: number | null;
   /** Crafting (an SSO addition): the station they face animates. Absent when not crafting. */
   crafting?: true;
+  /**
+   * Wanted for murder in a world where murderers glow red (`social.murder.glow`). Absent
+   * otherwise.
+   */
+  murderer?: true;
 }
 
 /** A monster in roster slot 1-4 as a client draws it (sprites 180-183). */
@@ -342,6 +347,8 @@ export type DeltaEvent =
   | { e: "body"; id: string; body: number | null }
   /** A player starts or stops crafting (SSO): the station they face animates while `on`. */
   | { e: "craft"; id: string; on: boolean }
+  /** A player starts or stops glowing red as a murderer (`social.murder.glow`). */
+  | { e: "murderer"; id: string; on: boolean }
   /**
    * A spell's floatie over a monster (the spell hit check): colour 124 with the splat and
    * `hitsound` for damage, 46 for a heal (the element heals keep the splat and sound); `kill` shows
@@ -449,6 +456,8 @@ export type CoreServerMsg =
       skills: Record<string, number>;
       /** The running XP totals of the skills on the `xp` model, by key; absent when none are. */
       xp?: Record<string, number>;
+      /** Your player kills, where the world counts them (`social.murder.pvpKills`). */
+      pvpKills?: number;
     }
   | { t: "vitals"; vitals: VitalsView }
   | { t: "you"; self: SelfState }

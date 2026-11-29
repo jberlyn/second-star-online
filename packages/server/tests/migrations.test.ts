@@ -2611,7 +2611,11 @@ describe("migrations (real SQL on in-memory SQLite)", () => {
       ],
     );
     runMigrations(db, all);
-    expect(db.query("SELECT * FROM characters WHERE id = ?").get(id)).toEqual(before);
+    // A column a later migration adds (player kills) comes with its default.
+    expect(db.query("SELECT * FROM characters WHERE id = ?").get(id)).toEqual({
+      ...(before as object),
+      pvp_kills: 0,
+    });
     expect(db.query("SELECT COUNT(*) AS n FROM inventory WHERE character_id = ?").get(id)).toEqual(
       bag,
     );

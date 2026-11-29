@@ -61,6 +61,8 @@ export interface CharacterRecord {
   faction: StoredFaction;
   /** `gnL`, sheet item 8. */
   wanted: boolean;
+  /** Player kills counted (`social.murder.pvpKills`); 0 for none. */
+  pvpKills: number;
   /** Sheet item 6. */
   profile: string;
   /** What the character is riding. */
@@ -106,6 +108,7 @@ interface CharacterRow {
   faction: string | null;
   faction_count: number;
   wanted: number;
+  pvp_kills: number;
   profile: string;
   vehicle: Vehicle | null;
   hull: number | null;
@@ -114,7 +117,7 @@ interface CharacterRow {
 const COLUMNS =
   "id, account_id, name, sex, head, class_code, level, hp, hp_max, sp, sp_max, exp, exp_needed, " +
   "str, sta, dex, int, wis, hunger, map_id, x, y, facing, respawn_map_id, respawn_x, respawn_y, " +
-  "faction, faction_count, wanted, profile, vehicle, hull";
+  "faction, faction_count, wanted, pvp_kills, profile, vehicle, hull";
 
 /**
  * Inserts a new character with one row per skill and starting bag. Its first respawn point is
@@ -210,6 +213,8 @@ export interface CharacterProgress {
   respawn: { mapId: string; x: number; y: number } | null;
   faction: StoredFaction;
   wanted: boolean;
+  /** Player kills counted; left out, the saved count stays. */
+  pvpKills?: number;
   stats: StoredStats;
   vehicle: Vehicle | null;
   hull: number | null;
@@ -253,6 +258,13 @@ export function saveProgress(db: Db, id: string, c: CharacterProgress, now: stri
     id,
   );
   writeSkills(db, id, c.skills, c.skillXp);
+  if (c.pvpKills !== undefined) {
+    db.query("UPDATE characters SET pvp_kills = ? WHERE id = ? AND pvp_kills <> ?").run(
+      c.pvpKills,
+      id,
+      c.pvpKills,
+    );
+  }
 }
 
 /**
@@ -432,6 +444,7 @@ function toRecord(row: CharacterRow): CharacterRecord {
         : null,
     faction: { key: row.faction, count: row.faction_count },
     wanted: row.wanted === 1,
+    pvpKills: row.pvp_kills,
     profile: row.profile,
     vehicle: row.vehicle,
     hull: row.hull,

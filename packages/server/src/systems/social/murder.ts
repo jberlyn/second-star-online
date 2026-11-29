@@ -9,9 +9,9 @@
  * a death while a Lightning Assassin's game runs flags no one: its deaths carry no penalties (a bug
  * fixed: 1.6 still flagged the killer).
  */
-import { CHAT_COLOR, pardonedLine, wantedLine } from "@secondstaronline/shared";
+import { CHAT_COLOR, pardonedLine, pvpKillWords, wantedLine } from "@secondstaronline/shared";
 
-import type { Outgoing, Player, World } from "../world/world.ts";
+import { glowsRed, type Outgoing, type Player, type World } from "../world/world.ts";
 import { lightningOn } from "./assassin.ts";
 
 /**
@@ -31,6 +31,10 @@ export function flagKiller(world: World, p: Player): { out: Outgoing[]; killer: 
     return { out: [], killer: null };
   }
   killer.char.wanted = true;
+  // A world may count player kills (`social.murder.pvpKills`; Classic counts none): this one counts.
+  if (pvpKillWords()) {
+    killer.char.pvpKills = (killer.char.pvpKills ?? 0) + 1;
+  }
   return {
     out: [
       { to: killer.id, msg: { t: "chat", text: wantedLine(p.name), color: CHAT_COLOR.normal } },
@@ -39,8 +43,33 @@ export function flagKiller(world: World, p: Player): { out: Outgoing[]; killer: 
   };
 }
 
+/**
+ * The murder flag clears (a staff pardon or a `pardon` effect). Where murderers glow red the map is
+ * told with the next tick's `murderer` event. Jail is another matter: it stays.
+ */
+export function clearMurder(target: Player): void {
+  target.char.wanted = false;
+}
+
 /** `PRDN`: the flag clears and the target is told who pardoned it. */
 export function pardon(target: Player, by: string): Outgoing[] {
-  target.char.wanted = false;
+  clearMurder(target);
   return [{ to: target.id, msg: { t: "chat", text: pardonedLine(by), color: CHAT_COLOR.normal } }];
+}
+
+/**
+ * The `murderer` event when `p`'s red glow changed since the map was last told (flagged, pardoned,
+ * or the world's `social.murder.glow` turned on or off). Null when nothing changed.
+ */
+export function murdererShownChange(p: Player): { e: "murderer"; id: string; on: boolean } | null {
+  const on = glowsRed(p);
+  if (on === (p.murdererShown === true)) {
+    return null;
+  }
+  if (on) {
+    p.murdererShown = true;
+  } else {
+    delete p.murdererShown;
+  }
+  return { e: "murderer", id: p.id, on };
 }

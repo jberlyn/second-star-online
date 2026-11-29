@@ -341,6 +341,30 @@ export function pardonedLine(staff: string): string {
   return fill(content().social.murder.pardoned.text, { NAME: staff });
 }
 
+/** The line to a murderer who died and lost a level, or null when the world takes none. */
+export function murderLevelLossLine(): string | null {
+  return content().social.murder.levelLoss?.text ?? null;
+}
+
+/** The refusal to a wanted character at the bank, or null when banks serve them. */
+export function murderBankRefusal(): string | null {
+  return content().social.murder.bankRefused?.text ?? null;
+}
+
+/** Whether characters wanted for murder glow red to every player. */
+export function murdererGlow(): boolean {
+  return content().social.murder.glow === true;
+}
+
+/** The world's player-kill count words, or null when it counts none. */
+export function pvpKillWords(): { stats: string; bio: string; score: boolean } | null {
+  const k = content().social.murder.pvpKills;
+  return k ? { stats: k.stats, bio: k.bio, score: k.score === true } : null;
+}
+
+/** The line a `pardon` effect says when it gives none of its own. */
+export const PARDON_EFFECT_LINE = "*** You are no longer wanted for murder.";
+
 /** "Pardoning <name>..." to the staff member. */
 export function pardoningLine(name: string): string {
   return fill(content().social.murder.pardoning.text, { NAME: name });

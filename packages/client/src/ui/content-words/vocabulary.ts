@@ -26,6 +26,7 @@ const EFFECT_SHAPES = [
   "Give skill levels",
   "Join a faction",
   "Send somewhere",
+  "Pardon for murder",
 ];
 
 /**
@@ -100,5 +101,14 @@ export function effectWords(
     [`${at}.[].warp`]: { label: "Map", help: "A map's name, like x3y7." },
     [`${at}.[].x`]: { label: "Tile x", help: "1 to 17, from the left." },
     [`${at}.[].y`]: { label: "Tile y", help: "1 to 12, from the top." },
+    [`${at}.[].pardon`]: {
+      label: "Pardon",
+      help: "The character is no longer wanted for murder (and stops glowing red), as a staff /pardon does. It does not free anyone from jail.",
+    },
+    [`${at}.[].text`]: {
+      label: "Said to them",
+      help: "Leave empty for the game's own line.",
+      long: true,
+    },
   };
 }

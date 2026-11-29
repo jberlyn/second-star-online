@@ -121,6 +121,27 @@ export const creationSchema = z.strictObject({
     breakCount: z.number().int(),
   }),
   nameRules: ruleSchema,
+  /**
+   * Every new character made from one template: the player picks only a name, a sex and a head,
+   * and the creation screen hides the class list and the stat points. `classCode` is a start
+   * class (its kit is given as usual), `stats` the stats each character starts with, and `skills`
+   * the level every skill starts at (left out: the start class's `skills`). The starting bag
+   * (`bindings.json` `start.bag`) and `otherFields.gold` are given as for anyone. Left out: the
+   * player chooses (1.6).
+   */
+  fixed: z
+    .strictObject({
+      classCode: z.number().int().min(1).max(MAX_START_CLASS_CODE),
+      stats: z.strictObject({
+        str: creationStat,
+        sta: creationStat,
+        dex: creationStat,
+        int: creationStat,
+        wis: creationStat,
+      }),
+      skills: z.number().int().min(0).max(100).optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -391,6 +412,14 @@ export const classesDataSchema = z
         }
       }
     });
+    const fixed = data.creation.fixed;
+    if (fixed && !offered.has(fixed.classCode)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["creation", "fixed", "classCode"],
+        message: `class ${fixed.classCode} is not a start class`,
+      });
+    }
   });
 
 export type Promotion = z.infer<typeof promotionSchema>;

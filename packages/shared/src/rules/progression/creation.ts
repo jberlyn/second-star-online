@@ -2,7 +2,11 @@
  * Character creation: the rules the original creation screen enforced, run on the server, plus the
  * starting record.
  */
-import type { SexRow as SexContentRow, StartClassRow } from "@secondstaronline/data";
+import type {
+  Creation as CreationContent,
+  SexRow as SexContentRow,
+  StartClassRow,
+} from "@secondstaronline/data";
 
 import { content, onContent } from "../../content/store.ts";
 import { skillsFromKeys } from "../core/fighter.ts";
@@ -151,7 +155,24 @@ export function statsError(s: SpentStats, requireAllPoints = false): string | nu
   return null;
 }
 
-/** Every rule of the creation screen. Null when the choice is valid. */
+/** The world's creation template (`classes.json` `creation.fixed`), or null when players choose. */
+export function fixedCreation(): NonNullable<CreationContent["fixed"]> | null {
+  return content().classes.creation.fixed ?? null;
+}
+
+/**
+ * The choice as the world makes it: under a creation template the class and stats are the
+ * template's, whatever was sent; otherwise the choice as it is.
+ */
+export function creationChoice(c: CreationChoice): CreationChoice {
+  const fixed = fixedCreation();
+  return fixed ? { ...c, classCode: fixed.classCode, ...fixed.stats } : c;
+}
+
+/**
+ * Every rule of the creation screen. Null when the choice is valid. Under a creation template the
+ * class and stats are not checked: `creationChoice` replaces them.
+ */
 export function creationError(c: CreationChoice, requireAllPoints = true): string | null {
   const n = nameError(c.name);
   if (n) {
@@ -162,6 +183,10 @@ export function creationError(c: CreationChoice, requireAllPoints = true): strin
   }
   if (!headsOf(c.sex).includes(c.head)) {
     return "That head is not available.";
+  }
+  const fixed = fixedCreation();
+  if (fixed) {
+    return startClass(fixed.classCode) ? null : "Choose a class.";
   }
   if (!startClass(c.classCode)) {
     return "Choose a class.";
@@ -198,6 +223,10 @@ export interface StartingCharacter {
  * skill `NEW_SKILL_VALUE` (1).
  */
 export function startingSkills(code: number): number[] {
+  const level = fixedCreation()?.skills;
+  if (level !== undefined) {
+    return content().classes.skills.map(() => level);
+  }
   return skillsFromKeys(startClass(code)?.skills ?? {});
 }
 
@@ -209,7 +238,8 @@ export function startingSkills(code: number): number[] {
  * although the screen computed SP 0. 1.6 computed HP and SP rolls and discarded them; rolling would
  * reward remaking a character until it rolled well, so nothing is rolled here.
  */
-export function startingCharacter(c: CreationChoice): StartingCharacter {
+export function startingCharacter(choice: CreationChoice): StartingCharacter {
+  const c = creationChoice(choice);
   const other = content().classes.creation.otherFields;
   const start = content().bindings.start;
   return {

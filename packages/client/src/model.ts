@@ -88,6 +88,8 @@ export interface Peer {
   spellAnim: number;
   /** Crafting: the station they face animates. */
   crafting?: boolean;
+  /** Wanted for murder where murderers glow red. */
+  murderer?: boolean;
 }
 
 /** A spell FX sprite (shared/rules/spells/spellfx.ts) in its FX slot. */
@@ -163,6 +165,8 @@ export interface Self {
   spellAnim: number;
   /** Crafting: the station you face animates. */
   crafting?: boolean;
+  /** Wanted for murder where murderers glow red. */
+  murderer?: boolean;
   /** Tick of a swing predicted from the attack key, not yet matched by the server's `swing`. */
   swingPredictedAt: number | null;
 }
@@ -324,6 +328,7 @@ function toPeer(p: PlayerView): Peer {
     body: p.body ?? null,
     spellAnim: 0,
     crafting: p.crafting === true,
+    murderer: p.murderer === true,
   };
 }
 
@@ -361,6 +366,7 @@ export function applySnapshot(
     spellAnim: 0,
     swingPredictedAt: null,
     crafting: snap.you.crafting === true,
+    murderer: snap.you.murderer === true,
   };
   // Requests from the old map are refused; the snapshot already corrected them.
   m.staleRejectsThrough = m.stepSeq;
@@ -589,6 +595,13 @@ export function applyDelta(m: Model, events: readonly DeltaEvent[]): void {
         const who = m.self && ev.id === m.self.id ? m.self : m.peers.get(ev.id);
         if (who) {
           who.crafting = ev.on;
+        }
+        break;
+      }
+      case "murderer": {
+        const who = m.self && ev.id === m.self.id ? m.self : m.peers.get(ev.id);
+        if (who) {
+          who.murderer = ev.on;
         }
         break;
       }

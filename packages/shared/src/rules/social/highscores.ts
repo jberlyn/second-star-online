@@ -16,9 +16,17 @@ export let SCORES_TEXT: typeof H.text;
 export let SCORES_PAUSE: typeof H.pause;
 export let SCORES_SIZE: typeof H.tableSize;
 
-/** The high-score points: the bio score, which counts every skill, HPmax and SPmax. No cap. */
-export function highScorePoints(skills: readonly number[], hpMax: number, spMax: number): number {
-  return bioScore(skills, hpMax, spMax);
+/**
+ * The high-score points: the bio score, which counts every skill, HPmax and SPmax (and the player
+ * kills where the world adds them). No cap.
+ */
+export function highScorePoints(
+  skills: readonly number[],
+  hpMax: number,
+  spMax: number,
+  pvpKills = 0,
+): number {
+  return bioScore(skills, hpMax, spMax, pvpKills);
 }
 
 /**

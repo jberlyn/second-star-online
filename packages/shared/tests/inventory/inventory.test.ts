@@ -64,6 +64,7 @@ import {
   type DeathDropRules,
   type DeathDropVictim,
   dropsOnDeath,
+  goldShareDrop,
   rollDeathDrop,
   rollLoot,
 } from "../../src/rules/monsters/loot.ts";
@@ -701,6 +702,57 @@ describe("loot and the death drop", () => {
     const items = scripted([1]);
     expect(rollDeathDrop(who, rules({ kind: "items" }), items)).toEqual({ kind: "item", slot: 0 });
     expect(items.calls).toEqual([1]);
+  });
+  describe("a share-of-the-purse gold rule (balance drops.goldShare)", () => {
+    const share = rules({
+      who: "everyone",
+      kind: "gold",
+      goldShare: { percent: 20, above: 2000 },
+    });
+    test("Classic leaves it out: 1.6's random(gold) rule", () => {
+      expect(DEFAULT_DEATH_DROPS.goldShare).toBeUndefined();
+    });
+    test("a wanted character drops all their gold, with no draw", () => {
+      const rng = scripted([]);
+      expect(rollDeathDrop(victim({ gold: 5000, wanted: true }), share, rng)).toEqual({
+        kind: "gold",
+        amount: 5000,
+      });
+      expect(rng.calls).toEqual([]);
+      // Below the threshold too, and the cap never applies.
+      expect(
+        rollDeathDrop(victim({ gold: 300, wanted: true }), { ...share, goldCap: 10 }, scripted([])),
+      ).toEqual({ kind: "gold", amount: 300 });
+    });
+    test("anyone else drops random(20% of their gold), only above the threshold", () => {
+      const rng = scripted([137]);
+      expect(rollDeathDrop(victim({ gold: 2500 }), share, rng)).toEqual({
+        kind: "gold",
+        amount: 137,
+      });
+      expect(rng.calls).toEqual([500]);
+      const at = scripted([]);
+      expect(rollDeathDrop(victim({ gold: 2000 }), share, at)).toEqual({ kind: "none" });
+      expect(at.calls).toEqual([]);
+      expect(goldShareDrop(2001, false, { percent: 20, above: 2000 }, scripted([400]))).toBe(400);
+      // A share that rounds down to nothing drops nothing.
+      expect(goldShareDrop(4, false, { percent: 20, above: 0 }, scripted([]))).toBe(0);
+    });
+    test("gold only never drops an item, wanted or not", () => {
+      const bag = emptyBag();
+      bag[0] = { item: "Knife", qty: 1 };
+      expect(rollDeathDrop(victim({ bag, wanted: true }), share, scripted([1]))).toEqual({
+        kind: "none",
+      });
+      expect(rollDeathDrop(victim({ bag, gold: 100 }), share, scripted([1]))).toEqual({
+        kind: "none",
+      });
+    });
+    test("nothing drops aboard a vehicle", () => {
+      expect(
+        rollDeathDrop(victim({ gold: 5000, wanted: true, inVehicle: true }), share, scripted([])),
+      ).toEqual({ kind: "none" });
+    });
   });
 });
 

@@ -16,7 +16,7 @@ import { skillDisplay, skillValue } from "../core/fighter.ts";
 import { lingoEq, type Rng } from "../core/lingo.ts";
 import { classListWords } from "../core/requirements.ts";
 import { type Bag, invAdd, isUniqueContainer, itemLabel } from "../inventory/inventory.ts";
-import { factionByKey, sameFaction } from "../social/factions.ts";
+import { factionByKey, PARDON_EFFECT_LINE, sameFaction } from "../social/factions.ts";
 import { addToCounter, type Counters, counterValue, inClasses } from "./events.ts";
 
 /** What a condition reads of a character and the world. */
@@ -160,7 +160,8 @@ export type EffectKind =
   | "skillXp"
   | "skillLevels"
   | "faction"
-  | "warp";
+  | "warp"
+  | "pardon";
 
 /** `n` of something as players read it: "Ale" for one, "2 x Ale" for more. */
 export function countedText(n: number, label: string): string {
@@ -179,6 +180,9 @@ export function effectKind(e: Effect): EffectKind {
   }
   if ("warp" in e) {
     return "warp";
+  }
+  if ("pardon" in e) {
+    return "pardon";
   }
   if ("levels" in e) {
     return "skillLevels";
@@ -205,6 +209,9 @@ export function effectText(e: Effect): string {
   }
   if ("warp" in e) {
     return `A journey to ${e.warp}`;
+  }
+  if ("pardon" in e) {
+    return "A pardon for murder";
   }
   if ("levels" in e) {
     return `${skillDisplay(e.skill)} +${e.levels} ${e.levels === 1 ? "level" : "levels"}`;
@@ -236,6 +243,8 @@ export interface EffectPlan {
   faction: string | null;
   /** Where to move the character, the last warp in the list, or null. */
   warp: { map: string; x: number; y: number } | null;
+  /** A pardon for murder: the line to say (the last pardon's), or null for none. */
+  pardon: string | null;
   /** The items added, as players see them, for the player's message. */
   added: { item: string; qty: number }[];
 }
@@ -268,6 +277,7 @@ export function planEffects(
     skillLevels: [],
     faction: null,
     warp: null,
+    pardon: null,
     added: [],
   };
   for (const e of effects) {
@@ -291,6 +301,8 @@ export function planEffects(
       work.gold += e.gold;
     } else if ("warp" in e) {
       plan.warp = { map: e.warp, x: e.x, y: e.y };
+    } else if ("pardon" in e) {
+      plan.pardon = e.text ?? PARDON_EFFECT_LINE;
     } else if ("levels" in e) {
       plan.skillLevels.push({ skill: e.skill, levels: e.levels });
     } else if ("skill" in e) {

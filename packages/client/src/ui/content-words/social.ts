@@ -167,6 +167,30 @@ export const socialWords: WordBook = {
     help: "Told to the admin who pardons. {NAME} is the murderer.",
   },
   "murder.flagRule": { label: "Who becomes a murderer", more: true },
+  "murder.levelLoss": {
+    label: "Murderers lose a level when they die",
+    help: "A character wanted for murder who dies drops one level (never below 1) and the full HP and SP that level gave. 1.6 took none.",
+  },
+  "murder.levelLoss.text": { label: "Said to them", long: true },
+  "murder.bankRefused": {
+    label: "Murderers cannot use the bank",
+    help: "A character wanted for murder is refused /balance, /deposit and /withdraw. Vaults still open. 1.6 let them bank.",
+  },
+  "murder.bankRefused.text": { label: "Said to them", long: true },
+  "murder.glow": {
+    label: "Murderers glow red",
+    help: "Every player sees a red glow around a character wanted for murder; a pardon removes it at once. 1.6 had no glow.",
+  },
+  "murder.pvpKills": {
+    label: "Count player kills",
+    help: "Each character counts the kills that make (or keep) them wanted for murder: a kill of someone not wanted, outside an arena and Lightning Assassin's game. The count shows on the Stats tab and in the Bio. 1.6 counted none.",
+  },
+  "murder.pvpKills.stats": { label: "Stats tab label" },
+  "murder.pvpKills.bio": { label: "Bio line", help: "{N} is the count." },
+  "murder.pvpKills.score": {
+    label: "Add the count to the score",
+    help: "The Bio's and the high scores' score.",
+  },
   "murder.*.sender": { hidden: true },
 
   // ---- Quest replies ----

@@ -49,6 +49,8 @@ export const BALANCE_LIMITS = {
   oneIn: { min: 1, max: 1_000_000 },
   /** The most gold a death drops (0: no cap). */
   goldCap: { min: 0, max: 1_000_000_000 },
+  /** The share of a purse a death may drop, in percent. */
+  goldPercent: { min: 1, max: 100 },
   /** A character level. */
   level: { min: 0, max: 100_000 },
   /** How long monster loot lasts on the ground, in seconds: a minute to a week. */
@@ -443,6 +445,17 @@ export const dropsSchema = z.strictObject({
   goldCap: bounded(BALANCE_LIMITS.goldCap),
   /** A character below this level drops nothing unless wanted; 0 protects no one. */
   minLevel: bounded(BALANCE_LIMITS.level),
+  /**
+   * A share-of-the-purse gold rule in place of 1.6's (`random(gold)`, capped by `goldCap`): a
+   * character wanted for murder drops all their gold; anyone else drops a random amount from 1 up to
+   * `percent` of their gold, and only while holding more than `above`. Left out: 1.6's rule.
+   */
+  goldShare: z
+    .strictObject({
+      percent: bounded(BALANCE_LIMITS.goldPercent),
+      above: bounded(BALANCE_LIMITS.goldCap),
+    })
+    .optional(),
   /** Seconds monster loot stays on the ground. */
   lootDecaySeconds: bounded(BALANCE_LIMITS.lootSeconds),
 });

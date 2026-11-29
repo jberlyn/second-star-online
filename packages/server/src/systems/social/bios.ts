@@ -44,6 +44,7 @@ export function bioSource(world: World, t: Player): BioSource {
     bodyItem: t.char.equip.body,
     // The `Vehicle` field: the Robe's disguise is skipped aboard.
     inVehicle: t.vehicle !== null,
+    ...(t.char.pvpKills ? { pvpKills: t.char.pvpKills } : {}),
   };
 }
 

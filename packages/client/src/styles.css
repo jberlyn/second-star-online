@@ -222,6 +222,26 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A creation template (`creation.fixed`): a note over the stat rows, the class shown unpicked. */
+.cc-fixed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  box-sizing: border-box;
+  background: rgb(40, 40, 40);
+  border: 1px solid rgb(20, 20, 20);
+  font:
+    bold 12px Arial,
+    sans-serif;
+  color: rgb(238, 238, 238);
+  text-align: center;
+  line-height: 16px;
+}
+.cc-fixed-class {
+  padding: 2px 6px;
+  box-sizing: border-box;
+}
 /* The class radios: 1.6's three rows, scrolling when the content offers more classes. */
 .cc-class-list {
   overflow: hidden;
@@ -3050,6 +3070,7 @@ body {
 .panel-page .level-label,
 .panel-page .level-value,
 .panel-page .hunger-line,
+.panel-page .pvp-kills-line,
 .panel-page .gold-amount,
 .panel-page .skill-names {
   font:
@@ -3068,7 +3089,8 @@ body {
   white-space: pre;
   line-height: 15px;
 }
-.panel-page .hunger-line[hidden] {
+.panel-page .hunger-line[hidden],
+.panel-page .pvp-kills-line[hidden] {
   display: none;
 }
 .panel-page .skills-clip {
