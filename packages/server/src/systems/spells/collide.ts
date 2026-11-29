@@ -709,8 +709,9 @@ function checkForDead(
   }
   v.exp += xpGained(xp, v.level, sp?.level);
   owner.vitalsDirty = true;
-  // One line for each level gained.
-  for (const line of levelUpLines(v.level, checkLevelUp(v, owner.char.classCode))) {
+  // One line for each level gained (the check raises v.level, so it runs first).
+  const levels = checkLevelUp(v, owner.char.classCode);
+  for (const line of levelUpLines(v.level, levels)) {
     tell(res.out, owner, line);
   }
   return true;

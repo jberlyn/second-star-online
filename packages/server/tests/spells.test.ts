@@ -262,6 +262,39 @@ describe("FX and monsters", () => {
     expect(chat(out, "Ann")).toContain(LEVEL_UP_TEXT);
     expect(LEVEL_UP_TEXT).toBe("You have become more powerful!");
   });
+  test("a world's {level} level-up line names each level a spell kill reaches", () => {
+    const d = structuredClone(classicData) as ContentData;
+    d.classes.progression = { ...d.classes.progression, levelUpLine: "Now level {level}!" };
+    installContent(buildContentStore(d));
+    try {
+      const one = scene();
+      one.a.spell.book = ["Fireball"];
+      give(one.a, "Red Crystal", 10);
+      live(one.map, 1, "Slime", 6, 5, 3);
+      one.a.char.vitals.exp = 29;
+      const t = at(6, 5);
+      one.cast(one.a, "Fireball", t.h, t.v);
+      const out = one.run(2);
+      expect(one.a.char.vitals.level).toBe(2);
+      expect(chat(out, "Ann").filter((l) => l.startsWith("Now level"))).toEqual(["Now level 2!"]);
+      // Several levels from one kill: one line each, naming each level reached.
+      const two = scene();
+      two.a.spell.book = ["Fireball"];
+      give(two.a, "Red Crystal", 10);
+      live(two.map, 1, "Slime", 6, 5, 3);
+      two.a.char.vitals.exp = 29 + 400 + 406;
+      two.cast(two.a, "Fireball", t.h, t.v);
+      const out2 = two.run(2);
+      expect(two.a.char.vitals.level).toBe(4);
+      expect(chat(out2, "Ann").filter((l) => l.startsWith("Now level"))).toEqual([
+        "Now level 2!",
+        "Now level 3!",
+        "Now level 4!",
+      ]);
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
+  });
   test("bug fixed: a spell kill drops the loot on the tile the monster is drawn nearest", () => {
     const killMidStep = (anim: number, aimX: number) => {
       const { a, map, run, cast } = scene(rngByN({ 4: [1] }));

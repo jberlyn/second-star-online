@@ -561,6 +561,7 @@ function smash(
     const later = gained.slice(k + 1).filter((x) => x === s).length;
     ev.lines.push(advancedText(s, i === undefined ? undefined : (f.skills[i] ?? 0) - later));
   });
-  // One line for each level gained.
-  ev.lines.push(...levelUpLines(v.level, checkLevelUp(v, p.char.classCode)));
+  // One line for each level gained (the check raises v.level, so it runs first).
+  const levels = checkLevelUp(v, p.char.classCode);
+  ev.lines.push(...levelUpLines(v.level, levels));
 }

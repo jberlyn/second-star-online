@@ -551,6 +551,40 @@ describe("melee", () => {
     expect(chat(msgs, "a").filter((t) => t === "You have become more powerful!")).toHaveLength(2);
   });
 
+  test("a world's {level} level-up line names each level a melee kill reaches", () => {
+    const d = structuredClone(classicData) as ContentData;
+    d.classes.progression = { ...d.classes.progression, levelUpLine: "Now level {level}!" };
+    installContent(buildContentStore(d));
+    try {
+      const map = testMap("x1000y992");
+      const { join, run } = setup([map], undefined, rngByN());
+      const a = player("a", map, 5, 5);
+      a.facing = "E";
+      a.char.stats.str = 20;
+      a.char.vitals.exp = 29;
+      join(a);
+      const m = live(map, 1, "Slime", 6, 5);
+      m.hp = 0;
+      (map.slots[0] as MonsterSlot).pause = 10_000;
+      setAttackHeld(a, true);
+      let msgs = run(2);
+      expect(a.char.vitals.level).toBe(2);
+      expect(chat(msgs, "a").filter((t) => t.startsWith("Now level"))).toEqual(["Now level 2!"]);
+      // Two levels from one kill: one line each, naming 3 then 4.
+      a.char.vitals.exp = 806 - 22;
+      const m2 = live(map, 1, "Slime", 6, 5);
+      m2.hp = 0;
+      msgs = run(30);
+      expect(a.char.vitals.level).toBe(4);
+      expect(chat(msgs, "a").filter((t) => t.startsWith("Now level"))).toEqual([
+        "Now level 3!",
+        "Now level 4!",
+      ]);
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
+  });
+
   test("bug fixed: on a no-fight map an arena tile waits for the re-arm like any swing", () => {
     const map = testMap("x1", [], (x, y) => (x === 5 && y === 5 ? "6P" : "G1"));
     map.flags.canFight = "O";
