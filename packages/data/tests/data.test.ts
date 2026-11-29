@@ -345,6 +345,12 @@ describe("content files (packages/data/content/)", () => {
     short.layers[0][0] = "G1";
     expect(seedMapDataSchema.safeParse(short).success).toBe(false);
     expect(seedMapDataSchema.safeParse({ ...seedMapData, unexpected: true }).success).toBe(false);
+    // Each code is one the World page can save again: no comma or star, at most 8 characters.
+    for (const bad of ["G,1", "G*1", "TOOLONGXX"]) {
+      const odd = structuredClone(seedMapData);
+      odd.layers[0][0] = odd.layers[0][0]!.replace(/^\S+/, bad);
+      expect(seedMapDataSchema.safeParse(odd).success).toBe(false);
+    }
     const dir = mkdtempSync(join(tmpdir(), "sso-seed-map-"));
     try {
       cpSync(CONTENT_DIR, dir, { recursive: true });
