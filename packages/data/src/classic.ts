@@ -27,6 +27,7 @@ import tiles from "../packs/classic/data/tiles.json" with { type: "json" };
 import manifest from "../packs/classic/manifest.json" with { type: "json" };
 import type { ArtData } from "../schema/art.ts";
 import type { AttPowerData } from "../schema/attpower.ts";
+import type { AuthoredQuestsData } from "../schema/authored-quests.ts";
 import type { BalanceData } from "../schema/balance.ts";
 import type { BindingsData } from "../schema/bindings.ts";
 import type { CasinoData } from "../schema/casino.ts";
@@ -71,4 +72,6 @@ export const classicData = {
   art: { items: [], paperdoll: [], bodies: [], fx: [], tiles: [], sounds: [] } as ArtData,
   balance: balance as unknown as BalanceData,
   events: events as unknown as EventsData,
+  /** Classic ships no authored quests. */
+  authoredQuests: { quests: [] } as AuthoredQuestsData,
 };

@@ -1,5 +1,6 @@
 /** Plain words for the `events` dataset's forms (see content-words.ts): world counters (issue #3). */
 import type { WordBook } from "../content-words.ts";
+import { conditionWords, effectWords } from "./vocabulary.ts";
 
 const classes = (help: string) => ({ label: "Classes", help, noun: "class", names: "class" });
 
@@ -47,22 +48,20 @@ export const eventsWords: WordBook = {
     help: "Leave empty for “Nothing happens.”",
     more: true,
   },
-  "offerings.checks": {
-    label: "Checks",
-    help: "Tested in order before anything happens. The first that fails says its refusal, and the item stays in the bag.",
-    noun: "check",
-  },
-  "offerings.checks.[].counter": { label: "Counter" },
-  "offerings.checks.[].atLeast": { label: "Must be at least" },
-  "offerings.checks.[].atMost": { label: "Must be at most" },
-  "offerings.checks.[].refusal": { label: "Refusal", long: true },
-  "offerings.changes": {
+  ...conditionWords(
+    "offerings.checks",
+    {
+      label: "Checks",
+      help: "Tested in order before anything happens. The first that fails says its line, and the item stays in the bag.",
+      noun: "check",
+    },
+    "Leave empty for “Nothing happens.”",
+  ),
+  ...effectWords("offerings.changes", {
     label: "Changes",
-    help: "Each adds to a counter (a negative number takes away), stopping at its lowest and highest.",
+    help: "What the offering does. If one cannot be made (no room in the bag for an item), none is, and the item stays.",
     noun: "change",
-  },
-  "offerings.changes.[].counter": { label: "Counter" },
-  "offerings.changes.[].add": { label: "Add" },
+  }),
   "offerings.keepsItem": {
     label: "The item stays in the bag",
     help: "Off: one of the item is used up.",

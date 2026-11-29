@@ -247,6 +247,11 @@ export const itemDefinitionSchema = z.strictObject({
   inEditorList: z.literal(true).optional(),
   /** On the list a player shop accepts (`playerShopWhitelist`). */
   inPlayerShops: z.literal(true).optional(),
+  /**
+   * A quest item (authored quests): it cannot be traded, banked, dropped, given or put in a
+   * container, and is taken from the bag when the quest that needs it is abandoned.
+   */
+  questBound: z.literal(true).optional(),
 });
 
 /** The part of items.json that `data:build` emits. */

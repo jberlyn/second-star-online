@@ -7,8 +7,17 @@
  */
 import { z } from "zod";
 
-/** A counter's name: what offerings and perks name it by (case ignored). */
-export const counterNameSchema = z.string().trim().min(1).max(40);
+import {
+  type Condition,
+  conditionSchema,
+  counterConditionSchema,
+  counterEffectSchema,
+  counterNameSchema,
+  type Effect,
+  effectSchema,
+} from "./vocabulary.ts";
+
+export { counterNameSchema };
 
 const value = z.number().int().min(-1_000_000).max(1_000_000);
 
@@ -62,28 +71,14 @@ export const counterSchema = z
     }
   });
 
-/** A test an offering makes before it does anything: the counter must be within the bounds. */
-export const counterCheckSchema = z
-  .strictObject({
-    counter: counterNameSchema,
-    /** The counter must be at least this. */
-    atLeast: value.optional(),
-    /** The counter must be at most this. */
-    atMost: value.optional(),
-    /** Said to the player when the test fails; nothing else happens and the item stays. */
-    refusal: z.string().trim().min(1).max(200),
-  })
-  .superRefine((c, ctx) => {
-    if (c.atLeast === undefined && c.atMost === undefined) {
-      ctx.addIssue({ code: "custom", path: ["atLeast"], message: "give a lowest or a highest" });
-    }
-  });
+/**
+ * A test an offering makes before it does anything: a condition from the shared vocabulary
+ * (`vocabulary.ts`). Offerings saved before it was shared tested counters only, and read the same.
+ */
+export const counterCheckSchema = counterConditionSchema;
 
-/** One change an offering makes: `add` to the counter (negative takes away), within its bounds. */
-export const counterChangeSchema = z.strictObject({
-  counter: counterNameSchema,
-  add: value.refine((n) => n !== 0, "adding 0 changes nothing"),
-});
+/** One change an offering makes: an effect from the shared vocabulary (a counter's `add`…). */
+export const counterChangeSchema = counterEffectSchema;
 
 /** A line every online player in `classes` (by code; all players when left out) sees. */
 export const announcementSchema = z.strictObject({
@@ -108,8 +103,10 @@ export const offeringSchema = z.strictObject({
   /** Only characters in one of these classes (by code) may; others hear `classRefusal`. */
   classes: z.array(z.number().int().min(1)).min(1).max(100).optional(),
   classRefusal: z.string().trim().min(1).max(200).optional(),
-  checks: z.array(counterCheckSchema).max(16).optional(),
-  changes: z.array(counterChangeSchema).max(16).optional(),
+  /** Conditions tested in order: the first that fails says its refusal and the item stays. */
+  checks: z.array(conditionSchema).max(16).optional(),
+  /** Effects made, all or none (one that cannot be made refuses the offering). */
+  changes: z.array(effectSchema).max(16).optional(),
   /** The item stays in the bag (an offering that only says something, or a refusal). */
   keepsItem: z.boolean().optional(),
   /** Said to the player who made it; `{item}` and `{onto}` as in announcements. */
@@ -154,6 +151,7 @@ export const eventsDataSchema = z.strictObject({
 export type WorldCounter = z.infer<typeof counterSchema>;
 export type CounterCheck = z.infer<typeof counterCheckSchema>;
 export type CounterChange = z.infer<typeof counterChangeSchema>;
+export type { Condition, Effect };
 export type Announcement = z.infer<typeof announcementSchema>;
 export type Offering = z.infer<typeof offeringSchema>;
 export type CounterPerk = z.infer<typeof counterPerkSchema>;

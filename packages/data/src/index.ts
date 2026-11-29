@@ -23,6 +23,12 @@ export type {
   RolledValue,
 } from "../schema/attpower.ts";
 export type {
+  AuthoredQuest,
+  AuthoredQuestsData,
+  QuestDrop,
+  QuestObjective,
+} from "../schema/authored-quests.ts";
+export type {
   Amount,
   BalanceData,
   BalanceHunger,
@@ -55,10 +61,12 @@ export type {
 export type { CraftData, Masterwork, Recipe, RecipeStation } from "../schema/craft.ts";
 export type {
   Announcement,
+  Condition,
   CounterChange,
   CounterCheck,
   CounterPerk,
   CounterPerkKind,
+  Effect,
   EventsData,
   Offering,
   WorldCounter,

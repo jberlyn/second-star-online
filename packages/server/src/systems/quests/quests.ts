@@ -1,0 +1,473 @@
+/**
+ * Authored quests on the server: what an NPC's Bio window lists, accepting, progress from kills,
+ * gathering and speaking, turning in, abandoning, the markers over NPCs and each character's log
+ * after a publish. The rules are shared (`rules/quests/authored.ts`, `rules/world/vocabulary.ts`);
+ * this keeps the logs (`p.quests`), checks every intent and makes the rewards.
+ *
+ * Nothing the client says is taken on trust: a quest is accepted only from the Bio window of its
+ * giver, open and still standing in its slot, and turned in only at its turn-in NPC's; a turn-in
+ * re-checks every objective, the picked reward and the room in the bag before it takes or gives
+ * anything, and a refused one leaves the quest ready to try again.
+ */
+import type { AuthoredQuest } from "@secondstaronline/data";
+import {
+  abandonedItems,
+  activeQuest,
+  addXp,
+  advancedLines,
+  CHAT_COLOR,
+  type ConditionSubject,
+  checkLevelUp,
+  conditionRefusal,
+  content,
+  creditGather,
+  creditKill,
+  creditSpeak,
+  creditText,
+  type EffectPlan,
+  findSkillIndex,
+  firstUnmetCondition,
+  invAdd,
+  itemLabel,
+  type JournalQuestView,
+  LEVEL_UP_TEXT,
+  lingoEq,
+  logSubject,
+  monsterLabel,
+  type NpcQuestView,
+  npcMarker,
+  npcQuests,
+  objectivesMet,
+  planEffects,
+  QUEST_TEXT,
+  type QuestMarksEvent,
+  type QuestTextState,
+  questDropsFor,
+  questNpcs,
+  questRecord,
+  questStanding,
+  questView,
+  type Rng,
+  reconcileLog,
+  takeAll,
+  takeFromBag,
+  turnInNpc,
+  turnInRefusal,
+  turnInTakes,
+} from "@secondstaronline/shared";
+
+import { logActivity } from "../admin/activity.ts";
+import type { CasinoDeps } from "../casino/index.ts";
+import { makeEffects } from "../world/effects.ts";
+import { warp } from "../world/tick.ts";
+import type { Outgoing, Player, Room, World, WorldMap } from "../world/world.ts";
+
+/** What quests need from outside the sim. */
+export interface QuestDeps {
+  /** Wall-clock milliseconds (cooldowns, records). */
+  now: number;
+  rng: Rng;
+  loadMap(name: string): WorldMap | null;
+  casino: CasinoDeps;
+}
+
+const say = (p: Player, text: string): Outgoing => ({
+  to: p.id,
+  msg: { t: "chat", text, color: CHAT_COLOR.normal },
+});
+
+/** What a quest's conditions read of `p`. */
+export function subjectOf(world: World, p: Player): ConditionSubject {
+  return {
+    level: p.char.vitals.level,
+    skills: p.char.skills,
+    classCode: p.char.classCode,
+    faction: p.char.faction.key,
+    counters: world.counters,
+    ...logSubject(p.quests),
+  };
+}
+
+/** The quests NPC `npc` lists for `p`, as the Bio window shows them. */
+export function npcQuestList(world: World, p: Player, npc: string, now: number): NpcQuestView[] {
+  return npcQuests(npc, p.quests, subjectOf(world, p), p.char.bag, now).map((l) => ({
+    id: l.quest.id,
+    name: l.quest.name,
+    state: l.state,
+  }));
+}
+
+/** The NPC in `p`'s open Bio window, when it is still standing in its slot. */
+function bioNpc(world: World, p: Player): string | null {
+  if (!p.bio) {
+    return null;
+  }
+  const live = world.rooms.get(p.map.name)?.map.slots[p.bio.slot - 1]?.live;
+  return live && lingoEq(live.name, p.bio.npc) ? live.name : null;
+}
+
+/** The open journal's view, or none when it is closed. */
+export function journalOut(world: World, p: Player, open = false): Outgoing[] {
+  if (!open && !p.journalOpen) {
+    return [];
+  }
+  if (open) {
+    p.journalOpen = true;
+  }
+  const quests: JournalQuestView[] = p.quests.active.flatMap((a) => {
+    const q = content().quest(a.quest);
+    return q ? [{ ...questView(q, a, p.char.bag), ready: objectivesMet(q, a, p.char.bag) }] : [];
+  });
+  return [
+    {
+      to: p.id,
+      msg: { t: "journal", quests, max: world.questsActiveMax, ...(open ? { open: true } : {}) },
+    },
+  ];
+}
+
+/** Ready lines for quests that a change just made ready. */
+function readyLines(p: Player, before: Set<string>): Outgoing[] {
+  const out: Outgoing[] = [];
+  for (const a of p.quests.active) {
+    const q = content().quest(a.quest);
+    if (q && !before.has(a.quest) && objectivesMet(q, a, p.char.bag)) {
+      out.push(say(p, QUEST_TEXT.ready(q.name)));
+    }
+  }
+  return out;
+}
+
+function readyNow(p: Player): Set<string> {
+  return new Set(
+    p.quests.active.flatMap((a) => {
+      const q = content().quest(a.quest);
+      return q && objectivesMet(q, a, p.char.bag) ? [a.quest] : [];
+    }),
+  );
+}
+
+/**
+ * After a click opened an NPC's Bio window for `p` (`clickNpc`'s `out`): every speak objective
+ * naming the NPC is met, and the window lists the NPC's quests for `p`.
+ */
+export function npcOpened(world: World, p: Player, out: Outgoing[], now: number): Outgoing[] {
+  const bio = out.find((o) => o.to === p.id && o.msg.t === "bio");
+  if (!bio || bio.msg.t !== "bio" || content().authoredQuests.quests.length === 0) {
+    return out;
+  }
+  const npc = p.bio?.npc ?? bio.msg.name;
+  const before = readyNow(p);
+  const credits = creditSpeak(p.quests, npc);
+  const extra: Outgoing[] = [];
+  if (credits.length > 0) {
+    p.questsDirty = true;
+    extra.push(...credits.map((c) => say(p, creditText(c))), ...readyLines(p, before));
+    extra.push(...journalOut(world, p));
+  }
+  const quests = npcQuestList(world, p, npc, now);
+  if (quests.length > 0) {
+    bio.msg = { ...bio.msg, quests };
+  }
+  return [...out, ...extra];
+}
+
+/** What the NPC says about `q` for `p` now, and in which state. */
+function textFor(q: AuthoredQuest, p: Player): { state: QuestTextState; text: string } {
+  const a = activeQuest(p.quests, q.id);
+  if (!a) {
+    return { state: "offer", text: q.offer };
+  }
+  return objectivesMet(q, a, p.char.bag)
+    ? { state: "ready", text: q.ready }
+    : { state: "progress", text: q.progress };
+}
+
+function textOut(
+  p: Player,
+  npc: string,
+  q: AuthoredQuest,
+  t: { state: QuestTextState; text: string },
+): Outgoing {
+  return {
+    to: p.id,
+    msg: {
+      t: "questText",
+      npc: monsterLabel(npc),
+      state: t.state,
+      text: t.text,
+      quest: questView(q, activeQuest(p.quests, q.id), p.char.bag),
+    },
+  };
+}
+
+/** `questOpen`: a quest the open Bio window lists, with what its NPC says about it now. */
+export function questOpen(world: World, p: Player, id: string, now: number): Outgoing[] {
+  const npc = bioNpc(world, p);
+  const q = content().quest(id);
+  if (!npc || !q || !npcQuestList(world, p, npc, now).some((l) => l.id === id)) {
+    return [say(p, QUEST_TEXT.notOffered)];
+  }
+  return [textOut(p, npc, q, textFor(q, p))];
+}
+
+function listOut(world: World, p: Player, npc: string, now: number): Outgoing {
+  return {
+    to: p.id,
+    msg: { t: "npcQuests", npc: monsterLabel(npc), quests: npcQuestList(world, p, npc, now) },
+  };
+}
+
+/**
+ * `questAccept`: the quest goes into `p`'s journal when its giver's Bio window is open, it is
+ * available (not in hand, not finished unless it repeats and its cooldown is up, every
+ * prerequisite met) and the journal has room.
+ */
+export function questAccept(world: World, p: Player, id: string, deps: QuestDeps): Outgoing[] {
+  const q = content().quest(id);
+  const npc = bioNpc(world, p);
+  if (!q || !npc || !lingoEq(npc, q.giver)) {
+    return [say(p, QUEST_TEXT.notOffered)];
+  }
+  const standing = questStanding(q, p.quests, subjectOf(world, p), deps.now);
+  if (standing.kind === "locked") {
+    const unmet = firstUnmetCondition(q.requires, subjectOf(world, p));
+    return [say(p, unmet?.refusal ?? QUEST_TEXT.notOffered)];
+  }
+  if (standing.kind !== "available") {
+    return [say(p, QUEST_TEXT.notOffered)];
+  }
+  if (p.quests.active.length >= world.questsActiveMax) {
+    return [say(p, QUEST_TEXT.full(world.questsActiveMax))];
+  }
+  p.quests.active.push({ quest: q.id, counts: {}, startedAt: deps.now });
+  p.questsDirty = true;
+  logActivity(world, p, "quest", { other: npc, details: { quest: q.id, step: "accepted" } });
+  const out: Outgoing[] = [say(p, QUEST_TEXT.accepted(q.name))];
+  // A quest whose objectives are already met (none, or items already carried) is ready at once.
+  out.push(...readyLines(p, new Set()));
+  out.push(textOut(p, npc, q, textFor(q, p)), listOut(world, p, npc, deps.now));
+  out.push(...journalOut(world, p));
+  return out;
+}
+
+/**
+ * `questTurnIn`: at the quest's turn-in NPC (its Bio window open), every objective is checked
+ * again, then the picked reward, then the whole turn-in is planned on copies: the collected items
+ * taken, every reward and the pick added. Only a plan that stands is made; a refusal changes
+ * nothing and the quest stays ready. A warp reward moves the character last.
+ */
+export function questTurnIn(
+  world: World,
+  p: Player,
+  id: string,
+  choice: number | null,
+  deps: QuestDeps,
+): Outgoing[] {
+  const q = content().quest(id);
+  const a = q ? activeQuest(p.quests, q.id) : undefined;
+  if (!q || !a) {
+    return [say(p, QUEST_TEXT.gone)];
+  }
+  const npc = bioNpc(world, p);
+  if (!npc || !lingoEq(npc, turnInNpc(q))) {
+    return [say(p, QUEST_TEXT.notHere)];
+  }
+  const refused = turnInRefusal(q, a, p.char.bag, choice);
+  if (refused) {
+    return [say(p, refused)];
+  }
+  const work = p.char.bag.map((l) => (l ? { ...l } : null));
+  const taken = turnInTakes(q);
+  for (const t of taken) {
+    if (!takeFromBag(work, t.item, t.qty)) {
+      return [say(p, QUEST_TEXT.notReady)];
+    }
+  }
+  const picked = choice === null ? [] : [q.choose?.[choice]].filter((e) => e !== undefined);
+  const effects = [...(q.rewards ?? []), ...picked];
+  const r = planEffects(effects, { bag: work, gold: p.char.gold }, world.counters, deps.rng, (n) =>
+    world.containers.has(n),
+  );
+  if (!r.ok) {
+    return [say(p, QUEST_TEXT.bagFull)];
+  }
+  const to = r.plan.warp ? deps.loadMap(r.plan.warp.map) : null;
+  if (r.plan.warp && !to) {
+    return [say(p, QUEST_TEXT.notReady)];
+  }
+  // The plan stands: everything from here is made.
+  const out: Outgoing[] = [textOut(p, npc, q, { state: "done", text: q.done })];
+  p.quests.active = p.quests.active.filter((x) => x !== a);
+  const rec = questRecord(p.quests, q.id);
+  if (rec) {
+    rec.times += 1;
+    rec.lastAt = deps.now;
+  } else {
+    p.quests.done.push({ quest: q.id, times: 1, lastAt: deps.now });
+  }
+  p.questsDirty = true;
+  if (taken.length > 0) {
+    out.push(
+      say(
+        p,
+        QUEST_TEXT.itemsGone(
+          taken
+            .map((t) => (t.qty === 1 ? itemLabel(t.item) : `${t.qty} ${itemLabel(t.item)}`))
+            .join(", "),
+        ),
+      ),
+    );
+  }
+  out.push(say(p, QUEST_TEXT.finished(q.name)), ...makeEffects(world, p, r.plan));
+  logActivity(world, p, "quest", {
+    other: npc,
+    details: { quest: q.id, step: "turned in", ...(choice === null ? {} : { choice }) },
+  });
+  out.push(listOut(world, p, npc, deps.now), ...journalOut(world, p));
+  if (r.plan.warp && to) {
+    out.push(...warp(world, p, to, r.plan.warp.x, r.plan.warp.y, deps.casino, "quest"));
+  }
+  return out;
+}
+
+/**
+ * `questAbandon`: the quest leaves the journal with its progress, and the quest items it collects
+ * that no other quest in hand needs leave the bag.
+ */
+export function questAbandon(world: World, p: Player, id: string): Outgoing[] {
+  const a = activeQuest(p.quests, id);
+  if (!a) {
+    return [say(p, QUEST_TEXT.gone)];
+  }
+  const items = abandonedItems(p.quests, id);
+  p.quests.active = p.quests.active.filter((x) => x !== a);
+  p.questsDirty = true;
+  const gone: string[] = [];
+  for (const item of items) {
+    const n = takeAll(p.char.bag, item);
+    if (n > 0) {
+      gone.push(n === 1 ? itemLabel(item) : `${n} ${itemLabel(item)}`);
+      logActivity(world, p, "quest", { item, qty: -n, details: { quest: id, step: "abandoned" } });
+    }
+  }
+  if (gone.length > 0) {
+    p.invDirty = true;
+  }
+  const name = content().quest(id)?.name ?? id;
+  const out = [say(p, QUEST_TEXT.abandoned(name))];
+  if (gone.length > 0) {
+    out.push(say(p, QUEST_TEXT.itemsGone(gone.join(", "))));
+  }
+  return [...out, ...journalOut(world, p)];
+}
+
+/**
+ * A monster of species `monster` killed by `p`, the player its XP goes to (the killing melee hit,
+ * arrow or spell): each kill objective naming it moves on, and each quest-only drop the kill may
+ * make for `p` is rolled. A drop goes into the bag (`p` alone can get it), or onto `p`'s tile when
+ * the bag is full.
+ */
+export function questKill(world: World, p: Player, monster: string, rng: Rng): Outgoing[] {
+  if (p.quests.active.length === 0) {
+    return [];
+  }
+  const before = readyNow(p);
+  const out: Outgoing[] = [];
+  const credits = creditKill(p.quests, monster);
+  if (credits.length > 0) {
+    p.questsDirty = true;
+    out.push(...credits.map((c) => say(p, creditText(c))));
+  }
+  for (const d of questDropsFor(p.quests, monster, p.char.bag)) {
+    if (rng.random(d.oneIn) !== 1) {
+      continue;
+    }
+    const r = invAdd(p.char, d.item, 1, rng, (n) => world.containers.has(n));
+    if (r.kind === "full") {
+      out.push(say(p, QUEST_TEXT.bagFull));
+      continue;
+    }
+    p.invDirty = true;
+    logActivity(world, p, "loot", {
+      item: d.item,
+      qty: 1,
+      other: monster,
+      details: { quest: d.quest },
+    });
+    out.push(say(p, QUEST_TEXT.drop(itemLabel(d.item))));
+  }
+  out.push(...readyLines(p, before));
+  if (out.length > 0) {
+    out.push(...journalOut(world, p));
+  }
+  return out;
+}
+
+/** A harvest (or a catch) by `p` with skill `skill` on layer-2 tile `tile`. */
+export function questGather(
+  world: World,
+  p: Player,
+  skill: string,
+  tile: string | null,
+): Outgoing[] {
+  if (p.quests.active.length === 0) {
+    return [];
+  }
+  const before = readyNow(p);
+  const credits = creditGather(p.quests, skill, tile);
+  if (credits.length === 0) {
+    return [];
+  }
+  p.questsDirty = true;
+  return [
+    ...credits.map((c) => say(p, creditText(c))),
+    ...readyLines(p, before),
+    ...journalOut(world, p),
+  ];
+}
+
+/**
+ * `p`'s log after the quests changed (a publish, or a login after one): quests deleted are
+ * cancelled (their records stay), progress follows the objectives by id.
+ */
+export function reconcileQuests(world: World, p: Player): Outgoing[] {
+  if (p.quests.active.length === 0) {
+    return [];
+  }
+  const r = reconcileLog(p.quests);
+  if (!r.changed) {
+    return [];
+  }
+  p.questsDirty = true;
+  return [...r.cancelled.map((id) => say(p, QUEST_TEXT.cancelled(id))), ...journalOut(world, p)];
+}
+
+/**
+ * The markers over the NPCs in `room`'s four slots for `p`, or null when nothing changed since the
+ * last ones sent (a world without authored quests sends none).
+ */
+export function questMarks(
+  world: World,
+  p: Player,
+  room: Room,
+  now: number,
+): QuestMarksEvent | null {
+  if (content().authoredQuests.quests.length === 0 && p.lastQuestMarks === undefined) {
+    return null;
+  }
+  const npcs = questNpcs();
+  const subject = subjectOf(world, p);
+  const marks = room.map.slots.slice(0, 4).map((s) => {
+    const name = s.live?.name;
+    return name && npcs.has(name.trim().toLowerCase())
+      ? npcMarker(name, p.quests, subject, p.char.bag, now)
+      : null;
+  });
+  const key = JSON.stringify(marks);
+  if (key === p.lastQuestMarks) {
+    return null;
+  }
+  p.lastQuestMarks = key;
+  return { e: "questMarks", marks };
+}

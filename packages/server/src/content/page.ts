@@ -2,6 +2,7 @@
  * The Control Panel's Content page on the server: its answers, built from the content service.
  * The game checks the `contentEditor` permission before any of these run.
  */
+import type { AuthoredQuest } from "@secondstaronline/data";
 import {
   type ContentListing,
   type ContentOverview,
@@ -12,6 +13,7 @@ import {
   DATASET_IDS,
   type DatasetId,
   type InGameMsg,
+  questDependents,
 } from "@secondstaronline/shared";
 
 import { SPRITE_MAX_SIDE, UPLOAD_MAX_BYTES } from "./art.ts";
@@ -232,6 +234,11 @@ export function rowDetailOf(service: ContentService, ref: RowRef): ContentRowDet
       ? {
           note: "This NPC has a live save (from the Talk & Shops tab or the Creatures tab), which is what plays: change it there, or this row has no effect.",
         }
+      : {}),
+    // An authored quest names the quests whose prerequisites name it, so an operator changing it
+    // sees what else it opens or shuts.
+    ...(ref.dataset === "authoredQuests" && ref.key !== null
+      ? questDependentsNote(service.draftContent().authoredQuests?.quests ?? [], ref.key)
       : {}),
     // The world keeps its own quest lines once it has started (a finished quest rolls the next
     // from the pools), so these only seed a new world.
@@ -788,4 +795,33 @@ export function contentIntent(
         : result(msg.seq, service.dismissNotice(actor, ref), "Kept your version.");
     }
   }
+}
+
+/**
+ * The note on an authored quest's row: the quests whose prerequisites name it, and how ("need it
+ * finished", "need it not chosen"); none when no quest does.
+ */
+function questDependentsNote(
+  quests: readonly AuthoredQuest[],
+  id: string,
+): { note: string } | Record<string, never> {
+  const deps = questDependents(quests, id);
+  if (deps.length === 0) {
+    return {};
+  }
+  const name = (q: AuthoredQuest) => `${q.name} (${q.id})`;
+  const group = (how: "finished" | "notChosen") => {
+    const qs = deps.filter((d) => d.how === how).map((d) => name(d.quest));
+    if (qs.length === 0) {
+      return null;
+    }
+    const list = qs.length === 1 ? qs[0] : `${qs.slice(0, -1).join(", ")} and ${qs.at(-1)}`;
+    const verb = qs.length === 1 ? "needs" : "need";
+    return `${list} ${verb} it ${how === "finished" ? "finished" : "not chosen"}`;
+  };
+  const parts = [group("finished"), group("notChosen")].filter((x): x is string => x !== null);
+  const tail = deps.some((d) => d.how === "finished")
+    ? " Changing what it asks never affects characters already on those quests."
+    : "";
+  return { note: `Quests that depend on this one: ${parts.join("; ")}.${tail}` };
 }

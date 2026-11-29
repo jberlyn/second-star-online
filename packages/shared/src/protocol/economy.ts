@@ -1,6 +1,8 @@
 /** NPCs, shops, the vault and player-to-player trade. */
 import { z } from "zod";
 
+import type { NpcQuestView } from "./quests.ts";
+
 /** Click or tap a monster or NPC (sprites 180-183). */
 export const npcClickSchema = z.strictObject({
   t: z.literal("npcClick"),
@@ -181,6 +183,11 @@ export type EconomyServerMsg =
       buy: boolean;
       sell: boolean;
       train: boolean;
+      /**
+       * The authored quests this NPC lists for the player (to accept, in progress, or to turn in);
+       * absent when it has none.
+       */
+      quests?: NpcQuestView[];
     }
   /**
    * A shop's sell or buy list: `buy` shows the buy OK, `sell` the sell OK. Rows

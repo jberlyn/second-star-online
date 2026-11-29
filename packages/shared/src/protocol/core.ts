@@ -242,8 +242,19 @@ export type TooltipHealthEvent = {
   monsters: { slot: number; name: string; health: TooltipHealth }[];
 };
 
+/**
+ * The quest markers over the NPCs in the map's four slots for this player (authored quests): a
+ * yellow "!" (`available`), a yellow "?" (`ready`) or a grey "?" (`active`), null for none. Sent
+ * when they change.
+ */
+export interface QuestMarksEvent {
+  e: "questMarks";
+  marks: ("available" | "ready" | "active" | null)[];
+}
+
 export type DeltaEvent =
   | TooltipHealthEvent
+  | QuestMarksEvent
   | { e: "enter"; player: PlayerView }
   | { e: "leave"; id: string }
   | {

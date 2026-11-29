@@ -11,6 +11,7 @@ import {
   CHAT_COLOR,
   content,
   type FactionKey,
+  factionByKey,
   factionKeyOf,
   headTurnIn,
   heardSqa,
@@ -74,6 +75,22 @@ export function refreshBonuses(world: World): void {
 function setMembership(world: World, p: Player, key: FactionKey, count: number): void {
   p.char.faction = key === null ? { ...NO_FACTION } : sortFaction(key, world.factionPowers);
   p.char.factionCount = count;
+}
+
+/**
+ * A quest's or an offering's faction effect: `p` joins the faction with its `joinCount` frames of
+ * loyalty (a member of it gets its `rejoinAdds` more), leaving any other, and every bonus is
+ * refreshed. A faction the world no longer has changes nothing.
+ */
+export function joinByEffect(world: World, p: Player, key: string): string | null {
+  const row = factionByKey(key);
+  if (!row) {
+    return null;
+  }
+  const same = sameFaction(p.char.faction.key, row.key);
+  setMembership(world, p, row.key, same ? p.char.factionCount + row.rejoinAdds : row.joinCount);
+  refreshBonuses(world);
+  return same ? row.texts.rejoin : row.texts.join;
 }
 
 /**

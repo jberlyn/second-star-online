@@ -1,6 +1,7 @@
 /** Every dataset's words for the content forms, by dataset id (see content-words.ts). */
 import type { WordBook } from "../content-words.ts";
 import { attPowerWords } from "./att-power.ts";
+import { authoredQuestsWords } from "./authored-quests.ts";
 import { balanceWords } from "./balance.ts";
 import { bindingsWords } from "./bindings.ts";
 import { casinoWords } from "./casino.ts";
@@ -38,4 +39,5 @@ export const DATASET_WORDS: Record<string, WordBook> = {
   tiles: tilesWords,
   balance: balanceWords,
   events: eventsWords,
+  authoredQuests: authoredQuestsWords,
 };

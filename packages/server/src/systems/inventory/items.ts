@@ -37,6 +37,7 @@ import {
   isCrystal,
   isFurniture,
   isGoldName,
+  isQuestBound,
   isWalkable,
   itemLabel,
   itemRequirementRefusal,
@@ -51,6 +52,7 @@ import {
   PICKUP_TEXT,
   PIG_TEXT,
   pileToItem,
+  QUEST_BOUND_TEXT,
   type Rng,
   SCORES_PAUSE,
   SCORES_TEXT,
@@ -68,6 +70,7 @@ import {
 import { logActivity, logWorld } from "../admin/activity.ts";
 import { bjSit } from "../casino/blackjack.ts";
 import { ckSit } from "../casino/checkers.ts";
+import type { CasinoDeps } from "../casino/index.ts";
 import { slotOpen } from "../casino/slots.ts";
 import { plantSeeds } from "../crafting/gather.ts";
 import { openRecipeWindow, readRecipeBook } from "../crafting/recipes.ts";
@@ -152,6 +155,9 @@ export interface ItemCtx {
   newspapers?: NewspaperStore;
   /** A map's roster slots changed outside the tick (a pig grab): write them. */
   slotsChanged?(map: WorldMap): void;
+  /** For an offering's warp: the map, and the casino a map change settles. */
+  loadMap?(name: string): WorldMap | null;
+  casino?: CasinoDeps;
 }
 
 /** What an intent produced: chat lines and events for the map. */
@@ -462,6 +468,11 @@ function tileCrowded(room: Room, x: number, y: number): boolean {
 export function dropIntent(ctx: ItemCtx, room: Room, p: Player, slot: number, n = 1): Outgoing[] {
   const io = new ItemOut(room);
   const line = p.char.bag[slot - 1];
+  // A quest item stays in the bag: not dropped, offered, or put in a vault or container.
+  if (line && isQuestBound(line.item)) {
+    io.tell(p, QUEST_BOUND_TEXT);
+    return io.out;
+  }
   if (line && !busy(p) && line.qty < n && !isCrystal(line.item)) {
     io.tell(p, GIVE_TEXT.notEnoughItems(itemLabel(line.item)));
     return io.out;
@@ -518,7 +529,11 @@ export function dropIntent(ctx: ItemCtx, room: Room, p: Player, slot: number, n 
   const t = faced(p);
   // An offering (issue #3): the item dropped onto a placed item that takes it (Classic: an orb on
   // an orb platform) runs it instead, and only one of the stack is offered.
-  const offered = offeringDrop(ctx.world, room, p, slot, t);
+  const offered = offeringDrop(ctx.world, room, p, slot, t, {
+    rng: ctx.rng,
+    ...(ctx.loadMap ? { loadMap: ctx.loadMap } : {}),
+    ...(ctx.casino ? { casino: ctx.casino } : {}),
+  });
   if (offered) {
     return offered;
   }
@@ -618,6 +633,11 @@ export function giveIntent(ctx: ItemCtx, room: Room, p: Player, slot: number, n 
   const io = new ItemOut(room);
   const line = p.char.bag[slot - 1];
   if (busy(p) || p.keyLock || !line || isCrystal(line.item)) {
+    return io.out;
+  }
+  // A quest item is given to no one, player or NPC.
+  if (isQuestBound(line.item)) {
+    io.tell(p, QUEST_BOUND_TEXT);
     return io.out;
   }
   if (isFurniture(line.item)) {

@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { artDataSchema } from "./art.ts";
 import { attPowerDataSchema } from "./attpower.ts";
+import { authoredQuestsDataSchema } from "./authored-quests.ts";
 import { balanceDataSchema } from "./balance.ts";
 import { bindingsDataSchema } from "./bindings.ts";
 import { casinoDataSchema } from "./casino.ts";
@@ -47,6 +48,7 @@ export const DATASET_SCHEMAS = {
   art: artDataSchema,
   balance: balanceDataSchema,
   events: eventsDataSchema,
+  authoredQuests: authoredQuestsDataSchema,
 } as const;
 
 export type SchemaDatasetId = keyof typeof DATASET_SCHEMAS;
@@ -95,15 +97,21 @@ export const DATASET_FILES: Record<SchemaDatasetId, string> = {
   art: "art",
   balance: "balance",
   events: "events",
+  authoredQuests: "authored-quests",
 };
 
 /**
  * Datasets a pack may leave out, each read as empty when it does: uploaded art (issue #29), which
  * the shipped packs don't carry (their art is their built atlases), the balance numbers
  * (issue #19), whose every value has an engine default, and the world events (issue #3), which a
- * world without them does not need.
+ * world without them does not need, and the authored quests, which Classic and Minimal ship none of.
  */
-export const OPTIONAL_DATASETS: readonly SchemaDatasetId[] = ["art", "balance", "events"];
+export const OPTIONAL_DATASETS: readonly SchemaDatasetId[] = [
+  "art",
+  "balance",
+  "events",
+  "authoredQuests",
+];
 
 export {
   ART_FRAME_IDS,
@@ -118,6 +126,16 @@ export {
   nextOperatorBody,
   OPERATOR_BODY_MIN,
 } from "./art.ts";
+export {
+  type AuthoredQuest,
+  type AuthoredQuestsData,
+  authoredQuestSchema,
+  authoredQuestsDataSchema,
+  EMPTY_AUTHORED_QUESTS,
+  objectiveSchema,
+  type QuestDrop,
+  type QuestObjective,
+} from "./authored-quests.ts";
 export {
   type Amount,
   amountSchema,
@@ -155,10 +173,12 @@ export { toolCanSchema } from "./common.ts";
 export {
   type Announcement,
   COUNTER_PERKS,
+  type Condition,
   type CounterChange,
   type CounterCheck,
   type CounterPerk,
   type CounterPerkKind,
+  type Effect,
   EMPTY_EVENTS,
   type EventsData,
   eventsDataSchema,
@@ -198,6 +218,7 @@ export {
   skillDependents,
   skillProgressionSchema,
 } from "./progression.ts";
+export { conditionSchema, effectSchema, questIdSchema } from "./vocabulary.ts";
 export {
   type WorldMap,
   type WorldPoint,

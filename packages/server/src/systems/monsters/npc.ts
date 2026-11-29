@@ -14,6 +14,7 @@ import {
   monsterFlags,
   monsterLabel,
   type NpcFile,
+  questNpcs,
   type Rng,
   shownMonsterLevel,
 } from "@secondstaronline/shared";
@@ -169,7 +170,10 @@ export function clickNpc(room: Room, p: Player, slotNo: number, rng: Rng): NpcOu
     return none;
   }
   const data = npcData(room.npcs, m.name);
-  if (!data || !hasBio(data)) {
+  // An NPC an authored quest names (a giver, a turn-in, one to speak to) opens its window to list
+  // its quests even with no Bio lines of its own.
+  const questNpc = questNpcs().has(m.name.trim().toLowerCase());
+  if ((!data || !hasBio(data)) && !questNpc) {
     return none;
   }
   p.bio = { slot: slotNo, npc: m.name };
@@ -183,11 +187,11 @@ export function clickNpc(room: Room, p: Player, slotNo: number, rng: Rng): NpcOu
           t: "bio",
           name: m.name,
           ...(level === undefined ? {} : { level }),
-          bio: [...data.bio],
-          profile: [...data.profile],
-          buy: data.sells.length > 0,
-          sell: data.buys.length > 0,
-          train: data.trains.length > 0,
+          bio: [...(data?.bio ?? [])],
+          profile: [...(data?.profile ?? [])],
+          buy: (data?.sells.length ?? 0) > 0,
+          sell: (data?.buys.length ?? 0) > 0,
+          train: (data?.trains.length ?? 0) > 0,
         },
       },
     ],

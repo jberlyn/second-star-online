@@ -12,6 +12,7 @@ import { gzipSync } from "node:zlib";
 import type {
   ArtFrameId,
   AssetIndex,
+  Effect,
   ItemDefinition,
   Monster,
   MonsterDefinition,
@@ -2210,6 +2211,11 @@ export class ContentService {
     }
     if (op === "set" && ref.dataset === "quests" && ref.part === "pools") {
       data = resolvePoolItems(data, this.draftContent().items.items);
+    }
+    // An authored quest's new objectives get their permanent ids (a character's progress is kept
+    // by them), and the ids it had keep theirs.
+    if (op === "set" && ref.dataset === "authoredQuests" && ref.part === "quests") {
+      data = withObjectiveIds(data);
     }
     // A file the NPC Editor or the Monsters page saved plays instead of its content row, so a
     // change to the row would publish and never play (issue #31): it is refused, naming where the
@@ -4667,6 +4673,7 @@ export class ContentService {
         ? []
         : [
             ...contractProblems(next),
+            ...this.warpMapProblems(next),
             ...this.vehicleUseProblems(next, actions),
             ...this.classUseProblems(next, actions),
           ];
@@ -4674,6 +4681,42 @@ export class ContentService {
       return [...contract, ...problems];
     }
     return this.installProblems(next);
+  }
+
+  /**
+   * Every warp an authored quest's or an offering's effects make must lead to a map the world has
+   * (maps are world data, so this asks the database).
+   */
+  private warpMapProblems(next: ContentData): ContentProblem[] {
+    const warps: { where: string; map: string }[] = [];
+    const scan = (where: string, effects: readonly Effect[] | undefined) => {
+      for (const e of effects ?? []) {
+        if ("warp" in e) {
+          warps.push({ where, map: e.warp });
+        }
+      }
+    };
+    for (const q of next.authoredQuests?.quests ?? []) {
+      scan(`authoredQuests/quests/${q.id}`, [...(q.rewards ?? []), ...(q.choose ?? [])]);
+    }
+    for (const o of next.events.offerings) {
+      scan(`events/offerings/${o.name}`, o.changes);
+    }
+    if (warps.length === 0) {
+      return [];
+    }
+    const maps = new Set(
+      this.db
+        .query<{ mx: number; my: number }, []>("SELECT mx, my FROM maps WHERE slot = 0")
+        .all()
+        .map((m) => `${m.mx},${m.my}`),
+    );
+    return warps.flatMap((w) => {
+      const m = /^x(-?\d+)y(-?\d+)$/i.exec(w.map);
+      return m && maps.has(`${Number(m[1])},${Number(m[2])}`)
+        ? []
+        : [{ where: w.where, message: `warps to ${w.map}, which is not a map of this world` }];
+    });
   }
 
   /**
@@ -6272,4 +6315,42 @@ function backfilled(def: ItemDefinition, data: ContentData): ItemDefinition {
     out.use = use;
   }
   return out;
+}
+
+/**
+ * An authored quest row with an id on every objective: a blank one (a new objective from the
+ * Quests page) gets the next free `o<n>`, so progress is kept by it from then on. Anything that is
+ * not a quest row is returned as it came, for the schema to name.
+ */
+export function withObjectiveIds(data: unknown): unknown {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    return data;
+  }
+  const row = data as { objectives?: unknown };
+  if (!Array.isArray(row.objectives)) {
+    return data;
+  }
+  const taken = new Set(
+    row.objectives.flatMap((o) =>
+      o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string"
+        ? [(o as { id: string }).id.toLowerCase()]
+        : [],
+    ),
+  );
+  let n = 1;
+  const objectives = row.objectives.map((o) => {
+    if (!o || typeof o !== "object" || Array.isArray(o)) {
+      return o;
+    }
+    const id = (o as { id?: unknown }).id;
+    if (typeof id === "string" && id.trim() !== "") {
+      return o;
+    }
+    while (taken.has(`o${n}`)) {
+      n++;
+    }
+    taken.add(`o${n}`);
+    return { ...(o as Record<string, unknown>), id: `o${n}` };
+  });
+  return { ...row, objectives };
 }

@@ -5,6 +5,7 @@
  * Classic pack has references 1.6 never resolved ("scroll" in the quests), and those stay as they
  * were. Pure.
  */
+import type { Condition, Effect } from "@secondstaronline/data";
 import { DATASET_SCHEMAS, FORMULA_MAX, formulaRange } from "@secondstaronline/data/schema";
 import {
   ARROW_COLOURS,
@@ -25,6 +26,7 @@ import {
   lingoEq,
   npcLootItemOk,
   npcShopItemOk,
+  questGraphProblems,
   resolveMonster,
   ruleMatches,
   type TileFlag,
@@ -470,12 +472,67 @@ export function referencesOf(data: ContentData): Reference[] {
       ...(npcLine ? { npcLine: true } : {}),
       ...(fixed ? { fixed: true } : {}),
     });
+  /**
+   * The items and skills conditions and effects name (the shared vocabulary): a condition or an
+   * effect whose name is gone goes with it, or is replaced when `droppable` is false.
+   */
+  const vocabularyRefs = (
+    row: RowRef,
+    conds: readonly Condition[] | undefined,
+    effects: readonly Effect[],
+    effectsAt: string,
+    droppable: boolean,
+  ) => {
+    const at = (field: string, i: number): JsonPath => [field, i];
+    const conditionsAt = row.dataset === "events" ? "checks" : "requires";
+    (conds ?? []).forEach((c, i) => {
+      if ("skill" in c) {
+        add(row, [...at(conditionsAt, i), "skill"], "skill", c.skill, at(conditionsAt, i));
+      }
+    });
+    effects.forEach((e, i) => {
+      const drop = droppable ? at(effectsAt, i) : null;
+      if ("item" in e) {
+        add(row, [...at(effectsAt, i), "item"], "item", e.item, drop);
+      } else if ("skill" in e) {
+        add(row, [...at(effectsAt, i), "skill"], "skill", e.skill, drop);
+      }
+    });
+  };
   // World events (issue #3): an offering's item and the placed item it is dropped onto. Either
   // gone, the offering goes with it.
   for (const o of data.events.offerings) {
     const row: RowRef = { dataset: "events", part: "offerings", key: o.name };
     add(row, ["item"], "item", o.item, []);
     add(row, ["onto"], "itemOrFixture", o.onto, []);
+    vocabularyRefs(row, o.checks, o.changes ?? [], "changes", true);
+  }
+  // Authored quests: the NPCs who give and take each one back (gone, the quest goes), and the
+  // monsters, items and skills its objectives, prerequisites and rewards name (gone, that entry
+  // goes; a pick-one reward is replaced instead, as the group needs two).
+  for (const q of data.authoredQuests?.quests ?? []) {
+    const row: RowRef = { dataset: "authoredQuests", part: "quests", key: q.id };
+    add(row, ["giver"], "monster", q.giver, []);
+    if (q.turnIn !== undefined) {
+      add(row, ["turnIn"], "monster", q.turnIn, []);
+    }
+    q.objectives.forEach((o, i) => {
+      const at: JsonPath = ["objectives", i];
+      if ("kill" in o) {
+        add(row, [...at, "kill"], "monster", o.kill, at);
+      } else if ("collect" in o) {
+        add(row, [...at, "collect"], "item", o.collect, at);
+        (o.drops ?? []).forEach((d, j) => {
+          add(row, [...at, "drops", j, "monster"], "monster", d.monster, [...at, "drops", j]);
+        });
+      } else if ("speak" in o) {
+        add(row, [...at, "speak"], "monster", o.speak, at);
+      } else {
+        add(row, [...at, "gather"], "skill", o.gather, at);
+      }
+    });
+    vocabularyRefs(row, q.requires, q.rewards ?? [], "rewards", true);
+    vocabularyRefs(row, undefined, q.choose ?? [], "choose", false);
   }
   const editorItems = section("items", "editorItems");
   data.items.editorItems.forEach((n, i) => {
@@ -1698,14 +1755,120 @@ export function eventProblems(data: ContentData): ContentProblem[] {
   for (const o of data.events.offerings) {
     const where = `events/offerings/${o.name}`;
     for (const c of o.checks ?? []) {
-      check(where, c.counter);
+      if ("counter" in c) {
+        check(where, c.counter);
+      }
     }
     for (const c of o.changes ?? []) {
-      check(where, c.counter);
+      if ("counter" in c) {
+        check(where, c.counter);
+      }
     }
+    out.push(...vocabularyProblems(data, where, o.checks, o.changes));
   }
   for (const k of data.events.perks) {
     check(`events/perks/${k.name}`, k.counter);
+  }
+  return out;
+}
+
+/**
+ * What the shared vocabulary's conditions and effects name beyond items and skills (those are
+ * references, `referencesOf`): classes, factions and quests must be the world's. Counters are
+ * checked by the caller for offerings, and here for quests (`counters: true`).
+ */
+export function vocabularyProblems(
+  data: ContentData,
+  where: string,
+  conds: readonly Condition[] | undefined,
+  effects: readonly Effect[] | undefined,
+  counters = false,
+): ContentProblem[] {
+  const out: ContentProblem[] = [];
+  const codes = new Set(data.classes.classes.map((k) => k.code));
+  const factions = new Set(data.social.factions.map((f) => f.key.toLowerCase()));
+  const quests = new Set((data.authoredQuests?.quests ?? []).map((q) => q.id));
+  const counterNames = new Set(data.events.counters.map((c) => c.name.toLowerCase()));
+  const say = (message: string) => out.push({ where, message });
+  const counter = (name: string) => {
+    if (counters && !counterNames.has(name.toLowerCase())) {
+      say(
+        `names the counter ${name}, which is not a counter: add it on the World Events page's Counters tab or pick one there`,
+      );
+    }
+  };
+  const faction = (key: string) => {
+    if (!factions.has(key.toLowerCase())) {
+      say(
+        `names the faction ${key}, which is not a faction: pick one from the Community page's Factions tab`,
+      );
+    }
+  };
+  for (const c of conds ?? []) {
+    if ("counter" in c) {
+      counter(c.counter);
+    } else if ("classes" in c) {
+      const unknown = c.classes.filter((k) => !codes.has(k));
+      if (unknown.length > 0) {
+        say(
+          `needs class ${unknown.join(", ")}, which is not a class: pick from the Classes tab's list`,
+        );
+      }
+    } else if ("faction" in c) {
+      faction(c.faction);
+    } else if ("questDone" in c || "questNotDone" in c) {
+      const id = "questDone" in c ? c.questDone : c.questNotDone;
+      if (!quests.has(id)) {
+        say(`names the quest ${id}, which is not a quest: pick one from the Quests page`);
+      }
+    }
+  }
+  for (const e of effects ?? []) {
+    if ("counter" in e) {
+      counter(e.counter);
+    } else if ("faction" in e) {
+      faction(e.faction);
+    } else if ("skill" in e) {
+      // Skill XP moves only a skill that levels by XP; a missing skill is a reference's to name.
+      const row = data.classes.skills.find((k) => skillNorm(k.skill) === skillNorm(e.skill));
+      if (row && row.progression?.model !== "xp") {
+        say(
+          `gives ${e.skill} XP, but ${e.skill} levels by chance, so XP does nothing: make it an XP skill on the Skills & Classes page, or give something else`,
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Authored quests: everything each names must be the world's (classes, factions, counters and
+ * quests here; NPCs, monsters, items and skills as references), the quest-only drops must be for an
+ * item it collects, and the prerequisites must leave a way in: a loop of quests each needing the
+ * next finished, or a quest needing a quest both finished and not chosen, is an error.
+ */
+export function authoredQuestProblems(data: ContentData): ContentProblem[] {
+  const out: ContentProblem[] = [];
+  const quests = data.authoredQuests?.quests ?? [];
+  const seen = new Set<string>();
+  for (const q of quests) {
+    const where = `authoredQuests/quests/${q.id}`;
+    if (seen.has(q.id)) {
+      out.push({ where, message: `two quests share the id ${q.id}` });
+    }
+    seen.add(q.id);
+    out.push(
+      ...vocabularyProblems(
+        data,
+        where,
+        q.requires,
+        [...(q.rewards ?? []), ...(q.choose ?? [])],
+        true,
+      ),
+    );
+  }
+  for (const p of questGraphProblems(quests)) {
+    out.push({ where: `authoredQuests/quests/${p.quest}`, message: p.message });
   }
   return out;
 }
@@ -1731,6 +1894,7 @@ export function checkStore(
     ...classGearProblems(next),
     ...classProblems(next),
     ...eventProblems(next),
+    ...authoredQuestProblems(next),
     ...referenceProblems(withNpcSaves(next, npcSaves), withNpcSaves(published, npcSaves)),
   ];
 }

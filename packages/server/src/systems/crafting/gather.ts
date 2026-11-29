@@ -58,6 +58,7 @@ import {
 import { logPlaced, logWorld } from "../admin/activity.ts";
 import { addGround, ItemOut } from "../inventory/items.ts";
 import { fighterOf } from "../monsters/attack.ts";
+import { questGather } from "../quests/quests.ts";
 import { aqsToMap } from "../social/factions.ts";
 import { queueCast } from "../spells/fx.ts";
 import { playerLoc } from "../spells/geometry.ts";
@@ -228,6 +229,11 @@ export function preSwing(room: Room, p: Player, ctx: GatherCtx, ev: GatherEvents
     }
     if (r.fish) {
       drop(ctx, room, io, r.fish, t.x, t.y, p);
+      // Authored quests: a catch is a gather with the fishing skill.
+      const water = FISHING_LAYERS.map((l) => tileAt(layers[l - 1] ?? [], t.x, t.y)).find(
+        isFishingWater,
+      );
+      io.out.push(...questGather(ctx.world, p, SKILL_KEYS[fishing] ?? "", water ?? null));
     }
     ev.lines.push(...gained);
   }
@@ -325,6 +331,8 @@ export function toolSwing(room: Room, p: Player, ctx: GatherCtx, ev: GatherEvent
   if (node.successSound) {
     io.out.push(sound(p, node.successSound.name, node.successSound.ch));
   }
+  // Authored quests: each harvest counts for the node's skill, on its tile.
+  ev.out.push(...questGather(ctx.world, p, node.skill, code));
   if (node.gains) {
     const extra: TrainExtra = { tier: use.tier };
     if (node.xp !== undefined) {

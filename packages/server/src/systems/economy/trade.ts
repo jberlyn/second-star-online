@@ -15,6 +15,7 @@ import {
   addSlotFor,
   type Bag,
   isBuddy,
+  isQuestBound,
   lingoEq,
   PRIVACY_TEXT,
   type TradeOfferMsg,
@@ -141,6 +142,10 @@ export function offerTrade(world: World, p: Player, msg: TradeOfferMsg): Outgoin
       continue;
     }
     seen.add(it.slot);
+    // A quest item cannot be traded: it is left out of the offer.
+    if (isQuestBound(line.item)) {
+      continue;
+    }
     const qty = Math.min(it.qty, line.qty);
     if (qty > 0) {
       offer.items.push({ slot: it.slot, item: line.item, qty });

@@ -3,7 +3,7 @@
  * back from its form exactly as it went in, so opening and saving a row never changes what it says.
  */
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -37,6 +37,10 @@ test("every Classic part reads back from its form unchanged", () => {
       continue;
     }
     const file = join(CONTENT, `${DATASET_FILES[dataset as keyof typeof DATASET_FILES]}.json`);
+    // An optional dataset Classic leaves out (its authored quests) has nothing to read back.
+    if (!existsSync(file)) {
+      continue;
+    }
     const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     const shape = (schema as unknown as { shape: Record<string, unknown> }).shape;
     for (const part of Object.keys(shape)) {

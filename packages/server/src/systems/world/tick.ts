@@ -87,6 +87,7 @@ import {
   hungerStep,
   regenStep,
 } from "../progression/vitals.ts";
+import { questMarks } from "../quests/quests.ts";
 import { lightningOn, scoreKill } from "../social/assassin.ts";
 import { aqsToMap, loyaltyFrame } from "../social/factions.ts";
 import { submitHighScore } from "../social/highscores.ts";
@@ -664,6 +665,11 @@ export function tick(world: World, deps: TickDeps): TickResult {
       health.players.length || health.monsters.length ? JSON.stringify(health) : undefined;
     for (const member of room.players) {
       const mine = events.filter((e) => e.except !== member.id).map((e) => e.ev);
+      // Authored quests' markers over the NPCs here, for this player, when they change.
+      const marks = questMarks(world, member, room, itemCtx.now);
+      if (marks) {
+        mine.push(marks);
+      }
       if (member.lastTooltipHealth !== healthKey) {
         mine.push(health);
         if (healthKey === undefined) {

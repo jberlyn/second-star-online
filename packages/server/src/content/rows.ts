@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import {
   DATASET_SCHEMAS,
   EMPTY_ART,
+  EMPTY_AUTHORED_QUESTS,
   EMPTY_EVENTS,
   OPTIONAL_DATASETS,
   partJsonSchema,
@@ -39,6 +40,7 @@ export const KEYED_LISTS: Partial<Record<DatasetId, Record<string, string>>> = {
   },
   balance: { spellEffects: "effect" },
   events: { counters: "name", offerings: "name", perks: "name" },
+  authoredQuests: { quests: "id" },
   craft: { recipeStations: "name", recipes: "name", masterworks: "item" },
 };
 
@@ -303,5 +305,7 @@ export function withOptionalDatasets(data: Partial<ContentData>): Partial<Conten
     balance: data.balance ?? {},
     // A world without events has no counters, offerings or counter perks.
     events: data.events ?? structuredClone(EMPTY_EVENTS),
+    // Classic and Minimal ship no authored quests.
+    authoredQuests: data.authoredQuests ?? structuredClone(EMPTY_AUTHORED_QUESTS),
   };
 }

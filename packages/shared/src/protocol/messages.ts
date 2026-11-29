@@ -176,6 +176,15 @@ import {
   whoOpenSchema,
 } from "./preferences.ts";
 import {
+  journalCloseSchema,
+  journalOpenSchema,
+  type QuestServerMsg,
+  questAbandonSchema,
+  questAcceptSchema,
+  questOpenSchema,
+  questTurnInSchema,
+} from "./quests.ts";
+import {
   assassinGameSchema,
   bioRequestSchema,
   friendRemoveSchema,
@@ -337,6 +346,12 @@ export const inGameSchema = z.discriminatedUnion("t", [
   ignoreAddSchema,
   ignoreRemoveSchema,
   whoOpenSchema,
+  questOpenSchema,
+  questAcceptSchema,
+  questTurnInSchema,
+  questAbandonSchema,
+  journalOpenSchema,
+  journalCloseSchema,
 ]);
 
 export type LoginMsg = z.infer<typeof loginSchema>;
@@ -380,4 +395,5 @@ export type ServerMsg =
   | SocialServerMsg
   | CasinoServerMsg
   | MailServerMsg
-  | PreferencesServerMsg;
+  | PreferencesServerMsg
+  | QuestServerMsg;

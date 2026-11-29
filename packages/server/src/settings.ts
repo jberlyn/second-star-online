@@ -51,6 +51,7 @@ export const SETTING_PAGES = [
     title: "Items",
     note: "Death drops and how long monster loot lasts are now on the Control Panel's Game Rules page (Death drops and loot).",
   },
+  { id: "quests", title: "Quests" },
   { id: "moderation", title: "Moderation" },
   { id: "logins", title: "Logins" },
   { id: "records", title: "Logs" },
@@ -467,6 +468,16 @@ export const SETTINGS = {
     default: true,
     tooltip: "Players must allocate all 50 stat points before they can create a character.",
     source: "SSO addition. 1.6 allowed unspent points.",
+  }),
+  questsActiveMax: def({
+    page: "quests",
+    label: "Quests a character can hold",
+    form: { kind: "int", min: 1, max: 200 },
+    schema: z.number().int().min(1).max(200),
+    default: 25,
+    tooltip:
+      "How many of the Quests page's quests a character can have in their journal at once. A character over it (after a lower setting) keeps theirs but can take no more until they finish or abandon some.",
+    source: "SSO addition. 1.6 had no authored quests.",
   }),
   createsPerIp: def({
     page: "logins",

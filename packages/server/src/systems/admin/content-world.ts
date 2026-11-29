@@ -272,6 +272,9 @@ export function createContentWorld(deps: ContentWorldDeps): ContentWorld {
       vehicleDirty: p.vehicleDirty,
       // A class's removal moves its characters (issue #15).
       classCode: p.char.classCode,
+      // A publish that edits authored quests follows each log by objective id.
+      quests: structuredClone(p.quests),
+      questsDirty: p.questsDirty,
     }));
     // Writing the touched players flushes every pending save; a rollback undoes those writes, so
     // what was pending is pending again.
@@ -328,6 +331,8 @@ export function createContentWorld(deps: ContentWorldDeps): ContentWorld {
         s.p.vehicle = s.vehicle;
         s.p.vehicleDirty = s.vehicleDirty;
         s.p.char.classCode = s.classCode;
+        s.p.quests = s.quests;
+        s.p.questsDirty = s.questsDirty;
         s.p.invDirty = true;
         s.p.lookDirty = true;
       }

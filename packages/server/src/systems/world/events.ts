@@ -5,21 +5,38 @@
  */
 import {
   CHAT_COLOR,
+  CLASS_REFUSAL,
   COUNTER_TEXT,
   content,
   counterCommand,
   counterValue,
   driftCounters,
+  type EffectPlan,
   findOffering,
   inClasses,
   invDelSlot,
   itemLabel,
+  logSubject,
   makeOffering,
   offeringText,
+  planEffects,
+  QUEST_TEXT,
+  type Rng,
 } from "@secondstaronline/shared";
 
 import { logActivity } from "../admin/activity.ts";
-import type { GroundItem, Outgoing, Player, Room, World } from "./world.ts";
+import type { CasinoDeps } from "../casino/index.ts";
+import { makeEffects } from "./effects.ts";
+import { warp } from "./tick.ts";
+import type { GroundItem, Outgoing, Player, Room, World, WorldMap } from "./world.ts";
+
+/** What an offering's changes need from outside the sim. */
+export interface OfferingDeps {
+  rng: Rng;
+  /** For a warp: the map, and the casino a map change settles. Absent, a warp is refused. */
+  loadMap?: (name: string) => WorldMap | null;
+  casino?: CasinoDeps;
+}
 
 /**
  * The offering a drop of bag line `slot` (1-based) makes onto the faced tile `t`, run in place of
@@ -32,6 +49,7 @@ export function offeringDrop(
   p: Player,
   slot: number,
   t: { x: number; y: number },
+  deps: OfferingDeps,
 ): Outgoing[] | null {
   const line = p.char.bag[slot - 1];
   if (!line) {
@@ -55,10 +73,36 @@ export function offeringDrop(
   const out: Outgoing[] = [];
   const tell = (o: Player, text: string, color: number = CHAT_COLOR.normal) =>
     out.push({ to: o.id, msg: { t: "chat", text, color } });
-  const r = makeOffering(offering, p.char.classCode, world.counters);
+  const r = makeOffering(offering, p.char.classCode, world.counters, {
+    level: p.char.vitals.level,
+    skills: p.char.skills,
+    faction: p.char.faction.key,
+    ...logSubject(p.quests),
+  });
   if (r.kind === "refused") {
     tell(p, r.text);
     return out;
+  }
+  // Changes beyond the counters (items, gold, XP…) are planned with the bag as the offering leaves
+  // it: one that cannot be made (no room for an item) refuses the whole offering.
+  let plan: EffectPlan | null = null;
+  let warpTo: WorldMap | null = null;
+  if (r.effects) {
+    const bag = p.char.bag.map((l) => (l ? { ...l } : null));
+    if (!r.keepsItem) {
+      invDelSlot(bag, slot - 1, 1);
+    }
+    const planned = planEffects(r.effects, { bag, gold: p.char.gold }, r.counters, deps.rng, (n) =>
+      world.containers.has(n),
+    );
+    // A warp needs somewhere to go: a map the world no longer has refuses the offering.
+    const to = planned.ok && planned.plan.warp ? deps.loadMap?.(planned.plan.warp.map) : null;
+    if (!planned.ok || (planned.ok && planned.plan.warp && !to)) {
+      tell(p, planned.ok ? CLASS_REFUSAL : QUEST_TEXT.bagFull);
+      return out;
+    }
+    plan = planned.plan;
+    warpTo = to ?? null;
   }
   const names = { player: p.name, item: itemLabel(line.item), onto: itemLabel(onto.item) };
   if (JSON.stringify(r.counters) !== JSON.stringify(world.counters)) {
@@ -75,6 +119,9 @@ export function offeringDrop(
     invDelSlot(p.char.bag, slot - 1, 1);
     p.invDirty = true;
   }
+  if (plan) {
+    out.push(...makeEffects(world, p, plan));
+  }
   if (r.message) {
     tell(p, offeringText(r.message, names));
   }
@@ -85,6 +132,9 @@ export function offeringDrop(
         tell(o, text, CHAT_COLOR.broadcast);
       }
     }
+  }
+  if (plan?.warp && warpTo && deps.casino) {
+    out.push(...warp(world, p, warpTo, plan.warp.x, plan.warp.y, deps.casino, "offering"));
   }
   return out;
 }

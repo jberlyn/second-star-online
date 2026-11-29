@@ -209,6 +209,7 @@ export * from "./rules/progression/progression.ts";
 export * from "./rules/progression/promotion.ts";
 export * from "./rules/progression/skillgain.ts";
 export * from "./rules/progression/stats.ts";
+export * from "./rules/quests/authored.ts";
 export * from "./rules/social/assassin.ts";
 export {
   ARCHIVED_PRIZES,
@@ -246,3 +247,4 @@ export * from "./rules/vehicles/cannon.ts";
 export * from "./rules/vehicles/vehicles.ts";
 export { VEHICLE_BODY } from "./rules/vehicles/vehicles.ts";
 export * from "./rules/world/events.ts";
+export * from "./rules/world/vocabulary.ts";

@@ -62,6 +62,7 @@ import { defenseOf, type MonsterSlot, species } from "../monsters/slots.ts";
 import { spawnHp } from "../monsters/spawn.ts";
 import { sharesSlotHp, type TooltipHealthSettings } from "../monsters/tooltip-health.ts";
 import { downed } from "../progression/vitals.ts";
+import { questKill } from "../quests/quests.ts";
 import type { Outgoing, Player, Poison, Room, SpellFx } from "../world/world.ts";
 import { fxRect, monsterRect, playerRect } from "./geometry.ts";
 
@@ -693,6 +694,8 @@ function checkForDead(
     });
     res.out.push(...io.out);
   }
+  // Authored quests: the kill counts for the spell's or arrow's owner, the player its XP goes to.
+  res.out.push(...questKill(ctx.item.world, owner, m.name, ctx.rng));
   const v = owner.char.vitals;
   if (v.level < 1) {
     return true;

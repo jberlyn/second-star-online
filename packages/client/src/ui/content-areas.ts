@@ -334,11 +334,17 @@ export const HOUSE_TABS = (
   },
 ];
 
-/** The Quests page. */
+/** The Quests page: the operator's own quests, then Classic's quest lines. */
 export const QUEST_TABS: AreaTab[] = [
   {
+    kind: "records",
+    label: "Quest chains",
+    help: "Quests an NPC gives each character: prerequisites, objectives (kill, bring, speak, gather), what the NPC says, rewards and repeats. Players find them in the NPC's window and their journal.",
+    part: p("authoredQuests", "quests", "Quests", "", { noun: "quest" }),
+  },
+  {
     kind: "settings",
-    label: "Quests",
+    label: "Quest lines",
     help: "The quests NPCs give: the ones a new world starts with and the pools the next quest is picked from.",
     parts: [
       p(
@@ -544,6 +550,9 @@ export function homeOf(dataset: string, part: string): ContentHome | null {
   }
   if (dataset === "gather") {
     return "gathering";
+  }
+  if (dataset === "authoredQuests") {
+    return "quests";
   }
   if (dataset === "balance") {
     return part === "spellEffects" ||

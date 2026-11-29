@@ -49,11 +49,14 @@ import {
   NOTHING,
   newAttackTimers,
   newGatherCounters,
+  newQuestLog,
   type Piece,
   type PlayerPreferences,
   type PlayerView,
   type Powers,
+  QUEST_ACTIVE_MAX_DEFAULT,
   QUEST_SAVE_BLOCK,
+  type QuestLog,
   type Role,
   type RoomKey,
   type SelfState,
@@ -320,6 +323,8 @@ export type Editing = "controlPanel";
 export interface Player {
   /** Last room HP payload sent since the client drew a fresh snapshot. */
   lastTooltipHealth?: string;
+  /** The quest markers last sent for this map (authored quests), as a key; absent before any. */
+  lastQuestMarks?: string;
   id: string;
   accountId: string;
   name: string;
@@ -526,6 +531,14 @@ export interface Player {
   craft: CraftState;
   /** Recipe crafting (issue #45): the learned recipes, the open window and a running Make X. */
   recipe: RecipeState;
+  /**
+   * Authored quests: the quests in hand and those finished. `dirty` marks a change to write with
+   * the next save of the bag (a turn-in's items and its record land together); `journalOpen`, that
+   * changes are sent to the open journal.
+   */
+  quests: QuestLog;
+  questsDirty: boolean;
+  journalOpen: boolean;
   /**
    * The container the window is on (`Cauldron#n`, a carried Crate or Cabinet; 1.6 kept it in its
    * last-chest name): the window's OK withdraws from it. `shown` is the list the window was last
@@ -797,6 +810,9 @@ export function sessionCombatState(): Pick<
   | "shownNames"
   | "craft"
   | "recipe"
+  | "quests"
+  | "questsDirty"
+  | "journalOpen"
   | "container"
   | "placing"
   | "headFlag"
@@ -871,6 +887,9 @@ export function sessionCombatState(): Pick<
     shownNames: [null, null, null, null],
     craft: newCraftState(),
     recipe: newRecipeState(),
+    quests: newQuestLog(),
+    questsDirty: false,
+    journalOpen: false,
     container: null,
     placing: null,
     headFlag: 0,
@@ -1063,6 +1082,8 @@ export interface World {
   counters: Record<string, number>;
   /** The counters changed since the last write. */
   countersDirty: boolean;
+  /** The most authored quests a character may hold (setting `questsActiveMax`). */
+  questsActiveMax: number;
   /** 1.6's quest settings file, lines 1-40. */
   questLines: string[];
   /** Quest lines changed since the last write (0-based). */
@@ -1223,6 +1244,7 @@ export function createWorld(npcs: NpcStore = archiveNpcStore()): World {
     // Each counter's `start` until the database's saved values are loaded.
     counters: {},
     countersDirty: false,
+    questsActiveMax: QUEST_ACTIVE_MAX_DEFAULT,
     questLines: archivedQuestLines(),
     questsDirty: new Set(),
     chatRooms: new Map(),
@@ -1395,6 +1417,7 @@ export function enterRoom(world: World, p: Player): Outgoing[] {
   p.lastSent = selfState(p);
   p.forceYou = false;
   delete p.lastTooltipHealth;
+  delete p.lastQuestMarks;
   out.push({
     to: p.id,
     msg: {

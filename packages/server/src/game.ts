@@ -236,6 +236,7 @@ import {
   setPlayerShopOwner,
 } from "./persistence/playershops.ts";
 import { loadAccountPreferencesRecord, saveAccountPreferences } from "./persistence/preferences.ts";
+import { loadQuestLog, saveQuestLog } from "./persistence/quests.ts";
 import { loadRecipes, saveRecipes } from "./persistence/recipes.ts";
 import {
   activityFlows,
@@ -434,6 +435,16 @@ import { archiveNpcStore, npcFileNamed, setNpcFile } from "./systems/monsters/np
 import { bodyOf, type MonsterSlot } from "./systems/monsters/slots.ts";
 import { noteShown, pressStep, scheduleStep, setHeld } from "./systems/movement/movement.ts";
 import { classOpenIntent, classPromoteIntent } from "./systems/progression/class-window.ts";
+import {
+  journalOut,
+  npcOpened,
+  type QuestDeps,
+  questAbandon,
+  questAccept,
+  questOpen,
+  questTurnIn,
+  reconcileQuests,
+} from "./systems/quests/quests.ts";
 import { type AssassinDeps, endRemovedGame, setAssassinMode } from "./systems/social/assassin.ts";
 import { bioRequest, profileSave } from "./systems/social/bios.ts";
 import { friendsCommand, friendsEntry } from "./systems/social/friends.ts";
@@ -1287,6 +1298,14 @@ export function createGame(deps: GameDeps): Game {
       result: { ok: r.ok, text: r.text },
     });
   };
+  /** What the quest intents need from outside the sim. */
+  const questDeps = (): QuestDeps => ({
+    now: nowMs(),
+    rng,
+    loadMap: (name) => loadMap(name),
+    casino: casinoDeps,
+  });
+
   const itemCtx = (): ItemCtx => ({
     world,
     rng,
@@ -1297,6 +1316,8 @@ export function createGame(deps: GameDeps): Game {
     art: artStore,
     newspapers: newspaperStore,
     slotsChanged: (m) => saveMapSlots(m),
+    loadMap: (name) => loadMap(name),
+    casino: casinoDeps,
   });
 
   /**
@@ -1328,7 +1349,10 @@ export function createGame(deps: GameDeps): Game {
     const holds = casinoHolds();
     const holdsKey = JSON.stringify([...holds].sort());
     const holdsDue = holdsKey !== holdsWritten;
+    // Quest logs changed (an accept, a kill's progress, a turn-in's record): written with the bags.
+    const questLogs = [...world.players.values()].filter((o) => o.questsDirty);
     if (
+      questLogs.length === 0 &&
       !holdsDue &&
       log.length === 0 &&
       players.length === 0 &&
@@ -1422,6 +1446,10 @@ export function createGame(deps: GameDeps): Game {
           }
           saveVault(db, p.id, p.char.vault);
         }
+      }
+      for (const o of questLogs) {
+        o.questsDirty = false;
+        saveQuestLog(db, o.id, o.quests);
       }
       if (holdsDue) {
         saveCasinoHolds(db, holds);
@@ -1561,6 +1589,7 @@ export function createGame(deps: GameDeps): Game {
       chatCooldownFrames: secondsToTicks(settings.chatCooldown),
     });
     Object.assign(artDeps, { artBytesMax: settings.artBytesMax });
+    world.questsActiveMax = settings.questsActiveMax;
     Object.assign(mailDeps, {
       chatCooldownFrames: secondsToTicks(settings.chatCooldown),
       mailBodyMax: settings.mailBodyMax,
@@ -2725,6 +2754,10 @@ export function createGame(deps: GameDeps): Game {
 
   const save = (p: Player) => {
     normaliseSpellbook(p);
+    if (p.questsDirty) {
+      p.questsDirty = false;
+      saveQuestLog(db, p.id, p.quests);
+    }
     saveProgress(
       db,
       p.id,
@@ -3579,6 +3612,7 @@ export function createGame(deps: GameDeps): Game {
           body: vehicle ? vehicleBody(vehicle) : null,
         },
         recipe: newRecipeState(loadRecipes(db, c.id)),
+        quests: loadQuestLog(db, c.id),
       };
       // XP held to the current content (a curve change, a model switch while offline).
       p.char.skillXp = normaliseXp(
@@ -3592,6 +3626,8 @@ export function createGame(deps: GameDeps): Game {
       p.jailUntil = jailUntil;
       p.muteUntil = muteUntil;
       p.ignore = loadIgnores(db, c.accountId);
+      // Quests edited while the character was away follow the store (a deleted one is cancelled).
+      const questLines = reconcileQuests(world, p);
       if (c.vehicle && !vehicle) {
         // Landed where they were: the vehicle is gone with its row, logged as an admin change
         // (placed, so the carried-items ledger is untouched) and saved with the next write.
@@ -3652,6 +3688,8 @@ export function createGame(deps: GameDeps): Game {
           const text = MODERATION_TEXT.youAreMuted(endIso(p.muteUntil));
           send(p.id, { t: "chat", text, color: CHAT_COLOR.normal });
         }
+        // A quest deleted while the character was away is said to have gone.
+        deliver(questLines);
       }
       // The clock's minute (the first clock request at entry).
       send(p.id, { t: "minute", minute: minute() });
@@ -4287,6 +4325,7 @@ export function createGame(deps: GameDeps): Game {
           const room = world.rooms.get(p.map.name);
           if (room) {
             const r = clickNpc(room, p, msg.slot, rng);
+            r.out = npcOpened(world, p, r.out, nowMs());
             if (r.grabbed) {
               logActivity(world, p, "pickup", {
                 item: r.grabbed,
@@ -4306,6 +4345,34 @@ export function createGame(deps: GameDeps): Game {
         }
         case "npcClose":
           closeBio(p);
+          return;
+        // Authored quests: the server checks each against the open Bio window and its own rules.
+        case "questOpen":
+          deliver(questOpen(world, p, msg.quest, nowMs()));
+          return;
+        case "questAccept":
+          deliver(questAccept(world, p, msg.quest, questDeps()));
+          persistItems([]);
+          return;
+        case "questTurnIn": {
+          const out = questTurnIn(world, p, msg.quest, msg.choice ?? null, questDeps());
+          deliver(out);
+          // The record, the bag it took from and gave to, and the XP: one transaction.
+          db.transaction(() => {
+            save(p);
+            flushChanged([p]);
+          })();
+          return;
+        }
+        case "questAbandon":
+          deliver(questAbandon(world, p, msg.quest));
+          flushChanged([p]);
+          return;
+        case "journalOpen":
+          deliver(journalOut(world, p, true));
+          return;
+        case "journalClose":
+          p.journalOpen = false;
           return;
         case "shopList":
           deliver(shopListIntent(itemCtx(), p, msg.mode));
@@ -4479,6 +4546,14 @@ export function createGame(deps: GameDeps): Game {
       if (JSON.stringify(counters) !== JSON.stringify(world.counters)) {
         world.counters = counters;
         world.countersDirty = true;
+      }
+      // Each online character's authored quests follow the store: a deleted quest is cancelled
+      // (its records stay), progress follows the objectives by id. A failed publish's rollback puts
+      // the logs back instead.
+      if (!restoring) {
+        for (const o of world.players.values()) {
+          contentWorld.tell(reconcileQuests(world, o));
+        }
       }
       // Setting defaults drawn from content (the Assassin prizes) follow it.
       // Its moves (a jail point changed since the settings were read) wait with the publish.

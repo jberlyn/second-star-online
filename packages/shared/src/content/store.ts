@@ -16,6 +16,8 @@
 import type {
   ArtData,
   AttPowerData,
+  AuthoredQuest,
+  AuthoredQuestsData,
   BalanceData,
   BindingsData,
   CasinoData,
@@ -75,6 +77,11 @@ export interface ContentData {
    * reads that as none.
    */
   events: EventsData;
+  /**
+   * Authored quests: per-character quests NPCs give, beside Classic's quest lines. A pack may
+   * leave it out (Classic and Minimal ship none); the store reads that as none.
+   */
+  authoredQuests: AuthoredQuestsData;
 }
 
 export type DatasetId = keyof ContentData;
@@ -93,6 +100,7 @@ export const SERVER_ONLY_DATASETS = [
   "art",
   "balance",
   "events",
+  "authoredQuests",
 ] as const satisfies readonly DatasetId[];
 
 /** Every dataset id, in a fixed order (the order hashes and pack files use). */
@@ -117,6 +125,7 @@ export const DATASET_IDS = [
   "art",
   "balance",
   "events",
+  "authoredQuests",
 ] as const satisfies readonly DatasetId[];
 
 /** A built store: the data and its lookups. Treat it as read-only. */
@@ -135,6 +144,8 @@ export interface ContentStore extends Omit<ContentData, "balance"> {
   itemNamed(text: string): Item | undefined;
   /** The monster with this name (case ignored), or undefined. */
   monster(name: string): Monster | undefined;
+  /** The authored quest with this id, or undefined. */
+  quest(id: string): AuthoredQuest | undefined;
 }
 
 /**
@@ -179,10 +190,19 @@ export function buildContentStore(raw: ContentData, hash = ""): ContentStore {
       monsters.set(m.name.toLowerCase(), m);
     }
   }
+  const authored = data.authoredQuests ?? { quests: [] };
+  const quests = new Map<string, AuthoredQuest>();
+  for (const q of authored.quests) {
+    if (!quests.has(q.id)) {
+      quests.set(q.id, q);
+    }
+  }
   return {
     ...data,
     balance: fullBalance(data.balance),
     events: data.events ?? { counters: [], offerings: [], perks: [] },
+    authoredQuests: authored,
+    quest: (id) => quests.get(id),
     hash,
     item: (name) => items.get(name.toLowerCase()),
     itemNamed: (text) => items.get(text.toLowerCase()) ?? displays.get(text.toLowerCase()),

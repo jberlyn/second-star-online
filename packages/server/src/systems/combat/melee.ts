@@ -64,6 +64,7 @@ import { DODGE_COLOR, fighterOf, gainDefence, gainOnHit, HIT_COLOR } from "../mo
 import { hasFlag, npcFileNamed } from "../monsters/npcfiles.ts";
 import { defenseOf, isFootprint, type MonsterSlot, species } from "../monsters/slots.ts";
 import { downed } from "../progression/vitals.ts";
+import { questKill } from "../quests/quests.ts";
 import { fireCannonball, shootArrow, swingFireballs } from "../spells/cast.ts";
 import { onHolyShield } from "../spells/geometry.ts";
 import { type Outgoing, type Player, type Room, statsOf, type World } from "../world/world.ts";
@@ -531,6 +532,10 @@ function smash(
       at: { map: room.map.name, x: at.x, y: at.y },
     });
     ev.out.push(...io.out);
+  }
+  // Authored quests: the kill counts for the hitter, the player its XP goes to.
+  if (ctx.world) {
+    ev.out.push(...questKill(ctx.world, p, m.name, ctx.rng));
   }
   // Kill XP for the hitter; the name check is server-side moot.
   const v = p.char.vitals;

@@ -8,12 +8,13 @@
  * - A counter perk adds `value` per whole `every` the counter is past `from` to the spell power,
  *   melee or defence of characters in its classes.
  */
-import type { CounterPerkKind, Offering, WorldCounter } from "@secondstaronline/data";
+import type { CounterPerkKind, Effect, Offering, WorldCounter } from "@secondstaronline/data";
 
 import { content } from "../../content/store.ts";
 import { withoutId } from "../core/fixtures.ts";
 import { lingoEq } from "../core/lingo.ts";
 import { classChain } from "../progression/classes.ts";
+import { type ConditionSubject, conditionRefusal, firstUnmetCondition } from "./vocabulary.ts";
 
 /** The world's counter values, by the counter's name as content spells it. */
 export type Counters = Readonly<Record<string, number>>;
@@ -106,32 +107,55 @@ export type OfferingOutcome =
       keepsItem: boolean;
       message: string | null;
       announce: { text: string; classes: readonly number[] | null }[];
+      /**
+       * The changes that are not a counter's (items, gold, XP, a warp…), for the server to plan
+       * with the bag (`planEffects`); absent when every change is a counter's.
+       */
+      effects?: Effect[];
     };
 
 /** The engine's refusal for a player outside an offering's classes, when it sets none. */
 export const CLASS_REFUSAL = "Nothing happens.";
 
-/** Runs offering `o` by a character of class `classCode` against the world's `counters`. */
+/** What an offering's checks read of the character, beyond the class and the counters. */
+export type OfferingWho = Omit<ConditionSubject, "classCode" | "counters">;
+
+/** A character no level, skill, faction or quest is known of: such a check fails. */
+const NOBODY: OfferingWho = {
+  level: 0,
+  skills: [],
+  faction: null,
+  questDone: () => false,
+  questActive: () => false,
+};
+
+/**
+ * Runs offering `o` by a character of class `classCode` against the world's `counters`: its class
+ * test, its checks in order (conditions from the shared vocabulary; the first that fails says its
+ * refusal), then its counter changes. Its other changes are returned for the server to make with
+ * the bag. `who` is what a check other than a counter's reads of the character.
+ */
 export function makeOffering(
   o: Offering,
   classCode: number | undefined,
   counters: Counters,
+  who: OfferingWho = NOBODY,
 ): OfferingOutcome {
   if (!inClasses(classCode, o.classes)) {
     return { kind: "refused", text: o.classRefusal ?? CLASS_REFUSAL };
   }
-  for (const check of o.checks ?? []) {
-    const v = counterValue(counters, check.counter);
-    if (
-      (check.atLeast !== undefined && v < check.atLeast) ||
-      (check.atMost !== undefined && v > check.atMost)
-    ) {
-      return { kind: "refused", text: check.refusal };
-    }
+  const failed = firstUnmetCondition(o.checks, { ...who, classCode, counters });
+  if (failed) {
+    return { kind: "refused", text: conditionRefusal(failed) };
   }
   let next: Record<string, number> = { ...counters };
+  const effects: Effect[] = [];
   for (const change of o.changes ?? []) {
-    next = addToCounter(next, change.counter, change.add);
+    if ("counter" in change) {
+      next = addToCounter(next, change.counter, change.add);
+    } else {
+      effects.push(change);
+    }
   }
   return {
     kind: "made",
@@ -139,6 +163,7 @@ export function makeOffering(
     keepsItem: o.keepsItem ?? false,
     message: o.message ?? null,
     announce: (o.announce ?? []).map((a) => ({ text: a.text, classes: a.classes ?? null })),
+    ...(effects.length > 0 ? { effects } : {}),
   };
 }
 
