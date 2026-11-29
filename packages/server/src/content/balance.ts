@@ -12,6 +12,8 @@ import {
   BALANCE_DROP_WHO,
   BALANCE_HEAL_EFFECTS,
   BALANCE_LIMITS,
+  BALANCE_LOOT_ROLL,
+  DODGE_BONUS,
   HUNGER_BREAK_ADD_MAX,
   HUNGER_SHOW,
   HUNGER_STEPS_MAX,
@@ -19,8 +21,10 @@ import {
   HUNGER_WARNING_TEXT_MAX,
   KILL_XP_ADJUST,
   LEVEL_COUNTING,
+  LEVEL_UP_HEAL,
   MONSTER_LEVEL_DISPLAY,
   ROSTER_SLOTS,
+  SPELL_ON_MONSTER,
 } from "@secondstaronline/data/schema";
 import {
   BALANCE_DEFAULTS,
@@ -89,6 +93,35 @@ const choiceField = <T extends string>(
   min: 0,
   max: 0,
   choices: values.map((value) => ({ value, label: labels[value] })),
+  ...(help ? { help } : {}),
+});
+
+/**
+ * A pick a row may leave out: `absent` plays then, is shown for it, and picking it leaves the field
+ * out again (a later setting a pack written before it never sets).
+ */
+const absentChoiceField = <T extends string>(
+  path: string[],
+  label: string,
+  values: readonly T[],
+  labels: Record<T, string>,
+  absent: T,
+  help?: string,
+): BalanceFieldView => ({ ...choiceField(path, label, values, labels, help), absent });
+
+/** A line of text a row may leave out (empty: none). */
+const textField = (
+  path: string[],
+  label: string,
+  maxLength: number,
+  help?: string,
+): BalanceFieldView => ({
+  path,
+  label,
+  unit: "text",
+  min: 1,
+  max: maxLength,
+  optional: true,
   ...(help ? { help } : {}),
 });
 
@@ -173,6 +206,14 @@ const lengthFields = (frames: string, perPower: string, name: string): BalanceFi
 function effectFields(effect: BalanceSpellEffect): BalanceFieldView[] {
   if (BALANCE_HEAL_EFFECTS.includes(effect)) {
     return [
+      absentChoiceField(
+        ["onMonster"],
+        "On a monster",
+        SPELL_ON_MONSTER,
+        { heals: "Heals it, or hurts the undead (1.6)", passes: "Passes through" },
+        "heals",
+        "Passes through: the spell does nothing to any monster it reaches: no heal, no damage to the undead, no number, and the monster can still be hit by the next spell at once.",
+      ),
       ...amountFields(["monster"], "Heals a monster"),
       ...amountFields(["monsterUndead"], "Hurts an undead monster"),
       ...amountFields(["player"], "Heals a player"),
@@ -467,8 +508,24 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             ["stuffedRefuses"],
             "When full, refuse",
             HUNGER_STUFFED_REFUSES,
-            { all: "Every usable item (1.6)", food: "Only food" },
-            'Every usable item: healing potions too, as in 1.6. Only food: an item whose use can raise hunger (Classic\'s potions raise it too). An item that only lowers hunger, or one marked "Can be used when full" on the Items page, is never refused. What an item does to hunger is set there too ("When used"): a positive amount raises it, a negative one lowers it.',
+            { all: "Every usable item (1.6)", food: "Only food", none: "Nothing" },
+            'Every usable item: healing potions too, as in 1.6. Only food: an item whose use can raise hunger (Classic\'s potions raise it too). Nothing: eating is never refused (see "Food stops healing at" to stop full players healing instead). An item that only lowers hunger, or one marked "Can be used when full" on the Items page, is never refused. What an item does to hunger is set there too ("When used"): a positive amount raises it, a negative one lowers it.',
+          ),
+          {
+            ...field(
+              ["healBelow"],
+              "Food stops healing at",
+              "count",
+              BALANCE_LIMITS.hunger,
+              "At or above this hunger, food and potions don't heal HP or SP: they still fill you up and are used up. Empty: they always heal (1.6, where being full refused them instead).",
+            ),
+            optional: true,
+          },
+          textField(
+            ["fullText"],
+            "Said when food stops healing",
+            HUNGER_WARNING_TEXT_MAX,
+            'Said after eating something that leaves your hunger at or above "Food stops healing at" ("You are no longer hungry."). Empty: nothing is said.',
           ),
           field(
             ["max"],
@@ -639,6 +696,17 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             BALANCE_LIMITS.lootSeconds,
             "Player drops and items placed with /drop never disappear. 1.6 never removed ground items.",
           ),
+          absentChoiceField(
+            ["lootRoll"],
+            "Monster loot",
+            BALANCE_LOOT_ROLL,
+            {
+              oneLine: "One loot line is picked, then its chance rolled (1.6)",
+              everyLine: "Every loot line rolls its own chance",
+            },
+            "oneLine",
+            "A monster's loot lines are set on the Creatures & NPCs page, each with a chance of 1 in N. One line: a kill drops at most one item. Every line: each line rolls on its own, so a kill can drop several items, all on the tile it died on.",
+          ),
         ],
       },
     ],
@@ -783,6 +851,13 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             { hidden: "Hidden (1.6)", shown: "Shown beside their names" },
             'Shown: a monster with a level reads "Wolf (level 3)" in the hover tip and an NPC\'s Bio. Monsters already on a map show the change once it is loaded again.',
           ),
+          absentChoiceField(
+            ["levelUpHeal"],
+            "A new level",
+            LEVEL_UP_HEAL,
+            { none: "Leaves HP and SP as they are (1.6)", full: "Fills HP and SP" },
+            "none",
+          ),
         ],
       },
     ],
@@ -869,6 +944,27 @@ export const BALANCE_GROUPS: readonly BalanceGroupDef[] = [
             "random",
             { min: 1, max: BALANCE_LIMITS.randomN.max },
             "It succeeds on a 1. Past a little skill (over 10 against monsters, over 0 against players) the skill's own chances take over.",
+          ),
+          {
+            ...field(
+              ["monsterDodgeBaseRandomN"],
+              "Against a monster's hit: a roll of 1 to",
+              "random",
+              { min: 1, max: BALANCE_LIMITS.randomN.max },
+              "The base roll against monsters only. Empty: the same as against players.",
+            ),
+            optional: true,
+          },
+          absentChoiceField(
+            ["dodgeBonus"],
+            "A parry or block bonus",
+            DODGE_BONUS,
+            {
+              fromRoll: "Comes off the number rolled (1.6)",
+              fromRange: "Comes off the roll's range",
+            },
+            "fromRoll",
+            "The bonus is a faction's or class's parry and block perk. Off the number rolled: a bonus of 10 turns rolls of 2 to 11 into a 1 as well. Off the range: a roll of 1 to 90 with a bonus of 5 becomes a roll of 1 to 85, a smaller help.",
           ),
           field(
             ["monsterMeleeOneIn"],

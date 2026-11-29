@@ -159,7 +159,7 @@ export function stuffedHunger(): number {
  * Whether a stuffed player is refused the item. An item on `use.whenFull` (an item definition's
  * "Can be used when full") never is. Otherwise the balance row's `hunger.stuffedRefuses`: `all`
  * (1.6) refuses every usable item, healing potions too; `food` only an item whose use can raise
- * hunger (in Classic, potions raise it too). An item whose use only lowers hunger is never
+ * hunger (in Classic, potions raise it too); `none` nothing. An item whose use only lowers hunger is never
  * refused: it is what a stuffed player needs.
  */
 export function stuffedRefuses(name: string): boolean {
@@ -172,7 +172,8 @@ export function stuffedRefuses(name: string): boolean {
   if (lowers && !raises) {
     return false;
   }
-  return content().balance.hunger.stuffedRefuses === "all" || raises;
+  const refuses = content().balance.hunger.stuffedRefuses;
+  return refuses === "all" || (refuses === "food" && raises);
 }
 
 /**
@@ -210,8 +211,11 @@ export function useItem(
     return out;
   }
   const effects = R.use.effects.filter((r) => ruleMatches(name, r));
+  // The balance row's `hunger.healBelow`: at or above it, the HP and SP rows are skipped (no draw).
+  const healBelow = content().balance.hunger.healBelow;
+  const heals = healBelow === undefined || v.hunger < healBelow;
   // HP and SP rows, then the hunger rows.
-  for (const r of effects.filter((e) => e.stat !== "Hunger")) {
+  for (const r of effects.filter((e) => e.stat !== "Hunger" && heals)) {
     const add = r.flat + (r.randomN ? rng.random(r.randomN) : 0);
     if (r.stat === "HP") {
       out.hp += add;
@@ -240,6 +244,16 @@ export function useItem(
   }
   if (text !== null) {
     out.lines.push(text);
+  }
+  // `hunger.fullText`: a meal that leaves hunger where food no longer heals says so.
+  const fullText = content().balance.hunger.fullText;
+  if (
+    fullText !== undefined &&
+    healBelow !== undefined &&
+    out.hunger >= healBelow &&
+    effects.some((e) => e.stat === "Hunger")
+  ) {
+    out.lines.push(fullText);
   }
   out.consume = true;
   return out;

@@ -29,8 +29,12 @@ export interface Balance {
   buffs: Required<NonNullable<BalanceData["buffs"]>>;
   castPower: NonNullable<BalanceData["castPower"]>;
   regen: NonNullable<BalanceData["regen"]>;
-  /** Every field present: a row's later fields it leaves out are the defaults'. */
-  hunger: Required<BalanceHunger>;
+  /**
+   * Every field present: a row's later fields it leaves out are the defaults'. The healing gate
+   * (`healBelow`, `fullText`) has no default: left out, food always heals.
+   */
+  hunger: Required<Omit<BalanceHunger, "healBelow" | "fullText">> &
+    Pick<BalanceHunger, "healBelow" | "fullText">;
   death: NonNullable<BalanceData["death"]>;
   vehicles: NonNullable<BalanceData["vehicles"]>;
   cannon: NonNullable<BalanceData["cannon"]>;

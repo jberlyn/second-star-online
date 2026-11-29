@@ -824,6 +824,73 @@ describe("the Balance page's picks, seconds and Find (#19 stages 4-6)", () => {
     expect(sel.value).toBe("everyone");
   });
 
+  test("a later pick a pack leaves out shows what plays, and picking that leaves it out again", () => {
+    const loot: BalanceFieldView = {
+      path: ["lootRoll"],
+      label: "Monster loot",
+      unit: "choice",
+      min: 0,
+      max: 0,
+      choices: [
+        { value: "oneLine", label: "One line" },
+        { value: "everyLine", label: "Every line" },
+      ],
+      absent: "oneLine",
+    };
+    const note: BalanceFieldView = {
+      path: ["note"],
+      label: "Said when full",
+      unit: "text",
+      min: 1,
+      max: 20,
+      optional: true,
+    };
+    const row = { ...drops("d1"), fields: [...drops("d1").fields, loot, note] };
+    expect(shownValue(undefined, loot)).toBe("One line");
+    expect(inputText(undefined, loot)).toBe("oneLine");
+    expect(shownValue(undefined, note)).toBe("none");
+    expect(fieldError("", note)).toBeNull();
+    expect(fieldError("x".repeat(21), note)).toBe("Said when full: from 1 to 20 characters");
+    const t = page();
+    t.p.onShow();
+    t.p.receive({ t: "contentBalance", seq: 1, view: view([row]) });
+    const sel = t
+      .row("drops/")
+      .querySelector<HTMLSelectElement>('select[data-path="lootRoll"]') as HTMLSelectElement;
+    expect(sel.value).toBe("oneLine");
+    expect(t.button("drops/", "balance-save").hidden).toBe(true);
+    sel.value = "everyLine";
+    sel.dispatchEvent(new Event("change"));
+    t.type("drops/", "note", "You are full.");
+    t.button("drops/", "balance-save").click();
+    expect(t.sent.at(-1)?.change.data).toEqual({
+      who: "wanted",
+      goldCap: 200,
+      lootDecaySeconds: 1800,
+      lootRoll: "everyLine",
+      note: "You are full.",
+    });
+    const t2 = page();
+    t2.p.onShow();
+    const set = { who: "wanted", goldCap: 200, lootDecaySeconds: 1800, lootRoll: "everyLine" };
+    t2.p.receive({
+      t: "contentBalance",
+      seq: 1,
+      view: view([{ ...row, published: set, draft: set }]),
+    });
+    const sel2 = t2
+      .row("drops/")
+      .querySelector<HTMLSelectElement>('select[data-path="lootRoll"]') as HTMLSelectElement;
+    sel2.value = "oneLine";
+    sel2.dispatchEvent(new Event("change"));
+    t2.button("drops/", "balance-save").click();
+    expect(t2.sent.at(-1)?.change.data).toEqual({
+      who: "wanted",
+      goldCap: 200,
+      lootDecaySeconds: 1800,
+    });
+  });
+
   test("a pick outside its list and loot under a minute are refused before sending", () => {
     const f = drops("x").fields;
     expect(fieldError("sometimes", f[0] as never)).toBe("Drops on death: pick one");

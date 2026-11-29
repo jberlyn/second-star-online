@@ -129,6 +129,27 @@ const PVP_LADDER: [number, number][] = [
   [96, 24],
 ];
 
+/**
+ * A parry or block roll with the bonus taken off the range (`combat.dodgeBonus` `fromRange`): the
+ * range is the base, or the last ladder step the skill is over, less the bonus (at least 1), and
+ * one draw is made from it.
+ */
+export function dodgeFromRange(
+  base: number,
+  ladder: readonly (readonly [number, number])[],
+  skill: number,
+  bonus: number,
+  rng: Rng,
+): number {
+  let n = base;
+  for (const [gt, r] of ladder) {
+    if (skill > gt) {
+      n = r;
+    }
+  }
+  return rng.random(Math.max(1, n - bonus));
+}
+
 export type PvpHit = { kind: "parry" | "block" | "shield" } | { kind: "hit"; dmg: number };
 
 /**
@@ -185,10 +206,15 @@ function pvpDodge(
  * One PvP parry or block draw: a base `random(90)`, then one draw per threshold passed, less the
  * Adventurer's bonus, clamped to 1. Bugs fixed: 1.6 gave Block no base draw, so Block 0 never
  * blocked, and re-rolled a bonus-pushed draw below 1 as `random(90)` instead of clamping it, so the
- * Adventurer's bonus barely helped.
+ * Adventurer's bonus barely helped. With `combat.dodgeBonus` `fromRange`, the bonus comes off the
+ * range before one draw (`dodgeFromRange`).
  */
 function pvpDodgeRoll(skill: number, bonus: number, rng: Rng): number {
-  let dodge = rng.random(content().balance.combat.dodgeBaseRandomN);
+  const c = content().balance.combat;
+  if (c.dodgeBonus === "fromRange") {
+    return dodgeFromRange(c.dodgeBaseRandomN, PVP_LADDER, skill, bonus, rng);
+  }
+  let dodge = rng.random(c.dodgeBaseRandomN);
   for (const [gt, n] of PVP_LADDER) {
     if (skill > gt) {
       dodge = rng.random(n);

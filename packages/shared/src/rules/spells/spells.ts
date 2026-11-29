@@ -315,6 +315,10 @@ export function spellHitOnMonster(
   }
   const undead = flags.hurtByHealing === true;
   const healing = (effect: BalanceSpellEffect) => {
+    // `onMonster` `passes`: the heal goes through the monster with no hit at all.
+    if (effectRow(effect).onMonster === "passes") {
+      return null;
+    }
     const a = amounts(effect);
     return undead
       ? { n: rollAmount(a.monsterUndead, P, r), heal: false, splat: true }

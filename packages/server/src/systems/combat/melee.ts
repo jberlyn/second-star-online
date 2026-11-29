@@ -41,8 +41,8 @@ import {
   monsterFlags,
   pvpHit,
   type Rng,
+  rollKillLoot,
   rollKillSkillGain,
-  rollLoot,
   rollWeaponBreak,
   SKILL_KEYS,
   type SwingSound,
@@ -514,23 +514,25 @@ function smash(
   if (ctx.world) {
     logActivity(ctx.world, p, "kill", { other: m.name, details: { by: "melee" } });
   }
-  // The monster's loot drops on the tile it is drawn nearest.
-  const loot = rollLoot(npcFileNamed(room.npcs, m.name)?.loot ?? null, ctx.rng);
-  if (loot && ctx.world) {
+  // The monster's loot drops on the tile it is drawn nearest (each item, when every line rolls).
+  const loot = rollKillLoot(npcFileNamed(room.npcs, m.name)?.loot ?? null, ctx.rng);
+  if (loot.length > 0 && ctx.world) {
     const io = new ItemOut(room);
     const decayMs = (ctx.lootDecayMinutes ?? lootDecaySeconds() / 60) * 60_000;
     const at = monsterDrawnTile(m.x, m.y, m.fromX, m.fromY, m.anim);
-    addGround({ world: ctx.world, rng: ctx.rng, now: ctx.now ?? 0 }, room, io, {
-      item: loot,
-      x: at.x,
-      y: at.y,
-      kind: "loot",
-      expiresAt: (ctx.now ?? 0) + decayMs,
-    });
-    logPlaced(ctx.world, p, "loot", loot, {
-      other: m.name,
-      at: { map: room.map.name, x: at.x, y: at.y },
-    });
+    for (const item of loot) {
+      addGround({ world: ctx.world, rng: ctx.rng, now: ctx.now ?? 0 }, room, io, {
+        item,
+        x: at.x,
+        y: at.y,
+        kind: "loot",
+        expiresAt: (ctx.now ?? 0) + decayMs,
+      });
+      logPlaced(ctx.world, p, "loot", item, {
+        other: m.name,
+        at: { map: room.map.name, x: at.x, y: at.y },
+      });
+    }
     ev.out.push(...io.out);
   }
   // Authored quests: the kill counts for the hitter, the player its XP goes to.

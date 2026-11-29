@@ -1085,7 +1085,9 @@ export interface BalanceFieldView {
     | "seconds"
     | "choice"
     | "list"
-    | "steps";
+    | "steps"
+    /** A line of text from `min` to `max` characters. */
+    | "text";
   /** A `list` or `steps` field's most entries. */
   maxItems?: number;
   /** A `steps` field's entry: its two keys, and what its value is. */
@@ -1101,6 +1103,11 @@ export interface BalanceFieldView {
    * filled or left empty together (an amount's three parts).
    */
   optional?: boolean;
+  /**
+   * A `choice` field's value that plays when the row leaves the field out: shown then, and picking
+   * it leaves the field out again (so a pack that never sets it is not changed by a save).
+   */
+  absent?: string;
 }
 
 /** A `steps` field's entries: `{ [key]: number, [value]: text or count }`. */

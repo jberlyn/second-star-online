@@ -37,7 +37,7 @@ import {
   type Rng,
   radarText,
   rectsIntersect,
-  rollLoot,
+  rollKillLoot,
   type SpellTarget,
   smokeBody,
   speciesKillXp,
@@ -677,21 +677,23 @@ function checkForDead(
   }
   logActivity(ctx.item.world, owner, "kill", { other: m.name, details: { by: "spell" } });
   // The loot drops on the tile the monster is drawn nearest, then the XP.
-  const loot = rollLoot(npcFileNamed(room.npcs, m.name)?.loot ?? null, ctx.rng);
-  if (loot) {
+  const loot = rollKillLoot(npcFileNamed(room.npcs, m.name)?.loot ?? null, ctx.rng);
+  if (loot.length > 0) {
     const at = monsterDrawnTile(m.x, m.y, m.fromX, m.fromY, m.anim);
     const io = new ItemOut(room);
-    addGround(ctx.item, room, io, {
-      item: loot,
-      x: at.x,
-      y: at.y,
-      kind: "loot",
-      expiresAt: ctx.item.now + ctx.lootDecayMinutes * 60_000,
-    });
-    logPlaced(ctx.item.world, owner, "loot", loot, {
-      other: m.name,
-      at: { map: room.map.name, x: at.x, y: at.y },
-    });
+    for (const item of loot) {
+      addGround(ctx.item, room, io, {
+        item,
+        x: at.x,
+        y: at.y,
+        kind: "loot",
+        expiresAt: ctx.item.now + ctx.lootDecayMinutes * 60_000,
+      });
+      logPlaced(ctx.item.world, owner, "loot", item, {
+        other: m.name,
+        at: { map: room.map.name, x: at.x, y: at.y },
+      });
+    }
     res.out.push(...io.out);
   }
   // Authored quests: the kill counts for the spell's or arrow's owner, the player its XP goes to.

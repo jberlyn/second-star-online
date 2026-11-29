@@ -23,7 +23,13 @@ import { excepted, ruleMatches } from "../core/patterns.ts";
 import { FACING_DELTA, type Facing } from "../movement/movement.ts";
 import { classPerkBonus } from "../progression/classes.ts";
 import { factionPerk } from "../social/factions.ts";
-import { armourRows, elementalRows, factionRows, randomAndDefense } from "./armour.ts";
+import {
+  armourRows,
+  dodgeFromRange,
+  elementalRows,
+  factionRows,
+  randomAndDefense,
+} from "./armour.ts";
 
 export interface AttackTimers {
   /** The attack delay: frames until the attack re-arms. */
@@ -256,9 +262,12 @@ export function monsterReaches(
 /**
  * The parry/block ladder: `random(90)` until the skill is over 20, as against players (a bug fixed:
  * 1.6 drew `random(3000)` until the skill was over 10, so a new character almost never parried).
+ * The base is `combat.monsterDodgeBaseRandomN` when set; with `dodgeBonus` `fromRange` the bonus
+ * comes off the range instead (`dodgeFromRange`).
  */
 function dodgeRoll(skill: number, bonus: number, rng: Rng): number {
-  let n = rng.random(content().balance.combat.dodgeBaseRandomN);
+  const c = content().balance.combat;
+  const base = c.monsterDodgeBaseRandomN ?? c.dodgeBaseRandomN;
   const ladder: [number, number][] = [
     [10, 90],
     [20, 85],
@@ -271,6 +280,10 @@ function dodgeRoll(skill: number, bonus: number, rng: Rng): number {
     [90, 31],
     [96, 24],
   ];
+  if (c.dodgeBonus === "fromRange") {
+    return dodgeFromRange(base, ladder, skill, bonus, rng);
+  }
+  let n = rng.random(base);
   for (const [gt, r] of ladder) {
     if (skill > gt) {
       n = rng.random(r);

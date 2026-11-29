@@ -32,6 +32,31 @@ export function rollLoot(lines: readonly LootLine[] | null, rng: Rng): string | 
   return rng.random(line.oneIn) === 1 ? line.item : null;
 }
 
+/** How a monster's loot lines roll: the balance row `drops.lootRoll` (left out: `oneLine`, 1.6). */
+export type LootRoll = "oneLine" | "everyLine";
+
+/** The world's loot roll: the balance row `drops.lootRoll`. */
+export function lootRollMode(): LootRoll {
+  return content().balance.drops.lootRoll ?? "oneLine";
+}
+
+/**
+ * A kill's loot, as ground names in order. `oneLine` is `rollLoot`: one line picked, then its
+ * `random(N) = 1` (at most one item, 1.6). `everyLine` rolls each line's `random(N) = 1` in file
+ * order, one draw a line, and every hit drops, so a kill can drop several items.
+ */
+export function rollKillLoot(
+  lines: readonly LootLine[] | null,
+  rng: Rng,
+  mode: LootRoll = lootRollMode(),
+): string[] {
+  if (mode === "oneLine") {
+    const one = rollLoot(lines, rng);
+    return one === null ? [] : [one];
+  }
+  return (lines ?? []).flatMap((l) => (rng.random(l.oneIn) === 1 ? [l.item] : []));
+}
+
 export type DeathDrop =
   | { kind: "none" }
   /** One unit of bag line `slot` (0-based) goes on the death tile. */

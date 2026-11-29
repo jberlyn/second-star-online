@@ -384,6 +384,8 @@ describe("the Game Rules page edits every hunger value", () => {
       "starveBelow",
       "stuffed",
       "stuffedRefuses",
+      "healBelow",
+      "fullText",
       "max",
       "lose",
       "afterDeath",

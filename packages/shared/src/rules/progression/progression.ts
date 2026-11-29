@@ -169,7 +169,7 @@ export function expShown(
 /**
  * The level check after XP is added: one level for each `expNeeded` the XP reaches, carrying what
  * is left over, with HPmax and SPmax raised by the balance row's `hpPerLevel` and `spPerLevel`
- * (1.6: 1 each); no heal. At the level cap `expNeeded` is 0 and no level is gained. Returns the
+ * (1.6: 1 each); no heal unless the row's `levelUpHeal` is `full`, which fills HP and SP. At the level cap `expNeeded` is 0 and no level is gained. Returns the
  * number of levels gained (a bug fixed: 1.6 reset the XP to 0 and gained at most one level a kill).
  */
 export function checkLevelUp(
@@ -188,6 +188,11 @@ export function checkLevelUp(
     v.hpMax += hpPer;
     v.spMax += spPer;
     levels += 1;
+  }
+  // `levelUpHeal` `full` fills HP and SP on a level gained (1.6: no heal).
+  if (levels > 0 && l.levelUpHeal === "full") {
+    v.hp = v.hpMax;
+    v.sp = v.spMax;
   }
   return levels;
 }

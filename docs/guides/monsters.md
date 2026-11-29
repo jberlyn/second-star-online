@@ -13,7 +13,7 @@ A monster can appear on a map, move toward a player, attack and leave loot when 
 - [packages/server/src/systems/monsters/npcfiles.ts](../../packages/server/src/systems/monsters/npcfiles.ts): loads and reads NPC data and flags.
 - [packages/server/src/systems/monsters/slots.ts](../../packages/server/src/systems/monsters/slots.ts): defines roster slots, live monsters and their views and properties.
 - [packages/server/src/systems/monsters/spawn.ts](../../packages/server/src/systems/monsters/spawn.ts): rolls spawn gates and places monsters in slots.
-- [packages/shared/src/rules/monsters/loot.ts](../../packages/shared/src/rules/monsters/loot.ts): rolls monster loot and death drops.
+- [packages/shared/src/rules/monsters/loot.ts](../../packages/shared/src/rules/monsters/loot.ts): rolls monster loot and death drops. `rollKillLoot` plays the balance row `drops.lootRoll`: one line picked and then rolled (1.6, `rollLoot`), or every line rolled on its own with every hit dropped on the death tile.
 - [packages/shared/src/content/bodies.ts](../../packages/shared/src/content/bodies.ts): who draws each body number, the body sheet, frame anchors and checks, and the draft rows an uploaded body writes (issue #29).
 - [packages/shared/src/content/monster-definitions.ts](../../packages/shared/src/content/monster-definitions.ts): monster definitions compiled into exact rows of the monster tables, and a monster's current rules as a definition (issue #31).
 - [packages/shared/src/rules/admin/npcfile.ts](../../packages/shared/src/rules/admin/npcfile.ts): NPC file parsing and checks, and the drop, spell and flag sections the Creatures tab edits (`npcSections`, `withNpcSections`).

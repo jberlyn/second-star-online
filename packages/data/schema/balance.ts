@@ -116,6 +116,13 @@ export const BALANCE_HEAL_EFFECTS: readonly BalanceSpellEffect[] = [
   "Replenish",
 ];
 
+/**
+ * What a healing effect does when it reaches a monster (`spellEffects[].onMonster`): `heals` it (or
+ * hurts an undead one, 1.6), or `passes` through with no hit at all: no heal, no undead damage, no
+ * hit lock and no number. Left out: `heals`.
+ */
+export const SPELL_ON_MONSTER = ["heals", "passes"] as const;
+
 /** A spell row's own amounts (`spells.json` `amount`): each part it sets replaces its effect's. */
 export const spellAmountOverrideSchema = z.strictObject({
   monster: amountSchema.optional(),
@@ -138,9 +145,18 @@ export const spellEffectRowSchema = z
     monsterHealed: amountSchema.optional(),
     monsterUndead: amountSchema.optional(),
     player: amountSchema,
+    /** A healing effect only: what it does when it reaches a monster. Left out: `heals`. */
+    onMonster: z.enum(SPELL_ON_MONSTER).optional(),
   })
   .superRefine((r, ctx) => {
     const heal = BALANCE_HEAL_EFFECTS.includes(r.effect);
+    if (!heal && r.onMonster !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["onMonster"],
+        message: `only a healing effect has onMonster`,
+      });
+    }
     if (heal && !r.monsterUndead) {
       ctx.addIssue({
         code: "custom",
@@ -250,10 +266,10 @@ export const HUNGER_SHOW = ["hidden", "words", "percent", "number"] as const;
 
 /**
  * What being stuffed refuses (`hunger.stuffedRefuses`): every usable item (1.6, healing potions
- * too), or only food (an item whose use can raise hunger). An item whose use only lowers hunger is
- * never refused.
+ * too), only food (an item whose use can raise hunger), or nothing (eating is never refused). An
+ * item whose use only lowers hunger is never refused.
  */
-export const HUNGER_STUFFED_REFUSES = ["all", "food"] as const;
+export const HUNGER_STUFFED_REFUSES = ["all", "food", "none"] as const;
 
 /** The most hunger warnings, and hunger break-odds steps, a world can have. */
 export const HUNGER_STEPS_MAX = 20;
@@ -324,8 +340,26 @@ export const hungerSchema = z
       .optional(),
     /** Whether players see their own hunger on the Stats tab, and how. Left out: hidden (1.6). */
     show: z.enum(HUNGER_SHOW).optional(),
+    /**
+     * At or above this hunger, a used item's HP and SP effects are skipped: food and potions no
+     * longer heal, though their hunger effects, their line and the rest still happen and the item
+     * is used up. Left out: they always heal (1.6, where being stuffed refused the item instead).
+     */
+    healBelow: bounded(BALANCE_LIMITS.hunger).optional(),
+    /**
+     * Said after the use line when an item with a hunger effect leaves hunger at or above
+     * `healBelow` ("You are no longer hungry."). Left out: nothing is said.
+     */
+    fullText: z.string().trim().min(1).max(HUNGER_WARNING_TEXT_MAX).optional(),
   })
   .superRefine((h, ctx) => {
+    if (h.fullText !== undefined && h.healBelow === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fullText"],
+        message: "fullText needs healBelow: the hunger it is said at",
+      });
+    }
     if (h.starveBelow >= h.regenAbove) {
       ctx.addIssue({
         code: "custom",
@@ -432,6 +466,11 @@ export const cannonBalanceSchema = z.strictObject({
 export const BALANCE_DROP_WHO = ["off", "wanted", "pvp", "everyone"] as const;
 /** What a death drop can be. */
 export const BALANCE_DROP_KIND = ["either", "gold", "items"] as const;
+/**
+ * How a monster's loot lines roll (`drops.lootRoll`): `oneLine` picks one line, then rolls its
+ * 1 in N (1.6); `everyLine` rolls every line on its own, in order, and every hit drops.
+ */
+export const BALANCE_LOOT_ROLL = ["oneLine", "everyLine"] as const;
 
 /**
  * Death drops and monster loot (moved from Server Settings in issue #19 stage 4): whose deaths drop
@@ -458,6 +497,8 @@ export const dropsSchema = z.strictObject({
     .optional(),
   /** Seconds monster loot stays on the ground. */
   lootDecaySeconds: bounded(BALANCE_LIMITS.lootSeconds),
+  /** How a monster's loot lines roll. Left out: `oneLine` (1.6). */
+  lootRoll: z.enum(BALANCE_LOOT_ROLL).optional(),
 });
 
 /** Timings, in frames (20 a second). */
@@ -487,6 +528,12 @@ export const floorSchema = z.strictObject({
   randomN: bounded(BALANCE_LIMITS.randomN).min(1),
 });
 
+/**
+ * Where a parry or block bonus (a faction or class perk) comes off (`combat.dodgeBonus`): `fromRoll`
+ * takes it off the rolled number (1.6), `fromRange` off the range before the roll (`random(n − bonus)`).
+ */
+export const DODGE_BONUS = ["fromRoll", "fromRange"] as const;
+
 /** The rolls inside the combat formulas. */
 export const combatSchema = z.strictObject({
   /** A melee hit on a monster below this, after its Defense, rolls instead. */
@@ -495,6 +542,10 @@ export const combatSchema = z.strictObject({
   playerHitFloor: floorSchema,
   /** A parry or block succeeds on a 1: its base roll, before the skill's ladder. */
   dodgeBaseRandomN: bounded(BALANCE_LIMITS.randomN).min(1),
+  /** The base roll against a monster's hit. Left out: `dodgeBaseRandomN`. */
+  monsterDodgeBaseRandomN: bounded(BALANCE_LIMITS.randomN).min(1).optional(),
+  /** Where a parry or block bonus comes off. Left out: `fromRoll` (1.6). */
+  dodgeBonus: z.enum(DODGE_BONUS).optional(),
   /** A monster next to a player attacks each frame with a chance of 1 in this. */
   monsterMeleeOneIn: bounded(BALANCE_LIMITS.oneIn),
   /** Walking into a player pushes them with a chance of 1 in this. */
@@ -545,6 +596,8 @@ export const killXpSchema = z
 export const LEVEL_COUNTING = ["perLevel", "total"] as const;
 /** Whether players see monster levels. */
 export const MONSTER_LEVEL_DISPLAY = ["hidden", "shown"] as const;
+/** What gaining a level does to HP and SP (`levels.levelUpHeal`): nothing (1.6), or fills both. */
+export const LEVEL_UP_HEAL = ["none", "full"] as const;
 
 /**
  * The character level curve and what each level gives (issue #42). Leaving level L takes, while
@@ -567,6 +620,8 @@ export const levelsSchema = z.strictObject({
   hpPerLevel: bounded(BALANCE_LIMITS.vitals),
   spPerLevel: bounded(BALANCE_LIMITS.vitals),
   showMonsterLevels: z.enum(MONSTER_LEVEL_DISPLAY),
+  /** What each level gained does to HP and SP. Left out: `none` (1.6). */
+  levelUpHeal: z.enum(LEVEL_UP_HEAL).optional(),
 });
 
 export const balanceDataSchema = z.strictObject({

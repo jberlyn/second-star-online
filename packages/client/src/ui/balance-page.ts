@@ -187,6 +187,9 @@ export function stepValues(text: string, f: BalanceFieldView): Record<string, un
 
 /** A value as its input holds it: a list's entries separated by commas, steps one a line. */
 export function inputText(v: unknown, f: BalanceFieldView): string {
+  if (f.unit === "choice" && v === undefined && f.absent !== undefined) {
+    return f.absent;
+  }
   if (f.unit === "list") {
     return Array.isArray(v) ? v.join(", ") : "";
   }
@@ -217,7 +220,11 @@ export function shownValue(v: unknown, f: BalanceFieldView): string {
     return Array.isArray(v) ? (v.length === 0 ? "none" : v.join(", ")) : "none";
   }
   if (f.unit === "choice") {
-    return f.choices?.find((c) => c.value === v)?.label ?? (typeof v === "string" ? v : "none");
+    const value = v === undefined ? f.absent : v;
+    return f.choices?.find((c) => c.value === value)?.label ?? (typeof v === "string" ? v : "none");
+  }
+  if (f.unit === "text") {
+    return typeof v === "string" && v !== "" ? v : "none";
   }
   if (typeof v !== "number") {
     return "none";
@@ -298,7 +305,8 @@ export function amountPreview(flat: string, power: string | null, randomN: strin
 function partialErrors(fields: readonly { field: BalanceFieldView; input: FieldInput }[]) {
   const groups = new Map<string, { label: string; blank: number; all: number }>();
   for (const { field, input } of fields) {
-    if (!field.optional) {
+    // Only the parts of one value (an amount's) go together; a row's own optional values don't.
+    if (!field.optional || field.path.length < 2) {
       continue;
     }
     const g = groups.get(parentKey(field)) ?? { label: field.label, blank: 0, all: 0 };
@@ -322,6 +330,14 @@ export function fieldError(text: string, f: BalanceFieldView): string | null {
   }
   if (f.unit === "choice") {
     return f.choices?.some((c) => c.value === t) ? null : `${f.label}: pick one`;
+  }
+  if (f.unit === "text") {
+    if (t === "" && f.optional) {
+      return null;
+    }
+    return t.length < Math.max(1, f.min) || t.length > f.max
+      ? `${f.label}: from ${Math.max(1, f.min)} to ${f.max} characters`
+      : null;
   }
   if (f.unit === "list") {
     const values = listValues(t);
@@ -683,17 +699,19 @@ export function createBalancePage(
         data =
           t === "" && field.optional
             ? without(data, field.path.length > 1 ? field.path.slice(0, -1) : field.path)
-            : withValue(
-                data,
-                field.path,
-                field.unit === "choice"
-                  ? t
-                  : field.unit === "list"
-                    ? (listValues(t) ?? [])
-                    : field.unit === "steps"
-                      ? stepValues(t, field)
-                      : Number(t),
-              );
+            : field.unit === "choice" && field.absent !== undefined && t === field.absent
+              ? without(data, field.path)
+              : withValue(
+                  data,
+                  field.path,
+                  field.unit === "choice" || field.unit === "text"
+                    ? t
+                    : field.unit === "list"
+                      ? (listValues(t) ?? [])
+                      : field.unit === "steps"
+                        ? stepValues(t, field)
+                        : Number(t),
+                );
       }
     }
     const change: BalanceChange = {
@@ -889,6 +907,12 @@ export function createBalancePage(
           sel.append(o);
         }
         input = sel;
+      } else if (f.unit === "text") {
+        const line = noAutofill(action(document.createElement("input"), "balance-value"));
+        line.type = "text";
+        line.maxLength = f.max;
+        line.title = `Up to ${f.max} characters`;
+        input = line;
       } else if (f.unit === "list") {
         const list = noAutofill(action(document.createElement("input"), "balance-value"));
         list.placeholder = "none";
