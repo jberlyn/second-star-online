@@ -719,6 +719,8 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
     problems?: { where: string; message: string }[];
   };
   const resultWaits = new Map<number, (r: ContentAnswer) => void>();
+  /** Rows a panel asked for (the title picture), by the asking `seq`. */
+  const rowWaits = new Map<number, (r: ContentRowDetail | null) => void>();
   const itemArtWaits = new Map<number, (v: ContentItemArtView) => void>();
   const wornArtWaits = new Map<number, (v: ContentWornArtView) => void>();
   const bodyArtWaits = new Map<number, (v: ContentBodyArtView) => void>();
@@ -1505,6 +1507,18 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
         assets: artOptions.assets,
         upload: (file) => artOptions.upload(file),
         draft: (op, data) => awaitResult((s) => actions.draft(s, TITLE_PICTURE_REF, op, data)),
+        discard: () => awaitResult((s) => actions.discard(s, TITLE_PICTURE_REF)),
+        row: () =>
+          new Promise<ContentRowDetail | null>((resolve) => {
+            const s = next();
+            rowWaits.set(s, resolve);
+            actions.row(s, TITLE_PICTURE_REF);
+            setTimeout(() => {
+              if (rowWaits.delete(s)) {
+                resolve(null);
+              }
+            }, 15_000);
+          }),
         saved: () => refreshAll(),
       })
     : null;
@@ -1514,6 +1528,7 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
     titleSection.el.hidden = true;
   }
   const refreshPictures = () => {
+    titlePicture?.reload();
     if (pictures) {
       void askItemArt()
         .then((v) => pictures.setView(v))
@@ -1945,6 +1960,12 @@ export function createContentPage(actions: ContentPageActions, assets?: Assets):
         case "contentList":
           return;
         case "contentRow":
+          if (rowWaits.has(msg.seq)) {
+            const wait = rowWaits.get(msg.seq);
+            rowWaits.delete(msg.seq);
+            wait?.(msg.row);
+            return;
+          }
           if (msg.seq === rowSeq) {
             if (msg.row) {
               showRow(msg.row);

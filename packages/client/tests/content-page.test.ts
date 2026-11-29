@@ -104,7 +104,10 @@ function page(assets?: Assets, more: { openEditor?: (r: unknown) => boolean } = 
   document.body.replaceChildren(p.el, p.artEl);
   const $ = <T extends HTMLElement>(action: string) =>
     document.querySelector<T>(`[data-action="${action}"]`) as T;
-  const last = (kind: string) => [...sent].reverse().find((s) => s.kind === kind);
+  /** The Title picture panel reads its own row: a "row" here is the row editor's. */
+  const titleRow = (s: { kind: string; args?: unknown[] }) =>
+    s.kind === "row" && (s.args?.[0] as { part?: string } | undefined)?.part === "screens";
+  const last = (kind: string) => [...sent].reverse().find((s) => s.kind === kind && !titleRow(s));
   const count = (kind: string) => sent.filter((s) => s.kind === kind).length;
   const confirm = () =>
     (
@@ -1200,24 +1203,78 @@ describe("the Pictures & Sounds page (artEl)", () => {
   });
 
   test("Title picture shows what players see and puts the row in the draft", async () => {
-    const { p, $, last, settle } = page(noArt);
+    const { p, sent, $, last, settle } = page(noArt);
     const section = [...p.artEl.querySelectorAll<HTMLElement>(".content-section")].find(
       (x) => x.querySelector("h2")?.textContent === "Title picture",
     ) as HTMLElement;
     expect(section.querySelector("figcaption")?.textContent).toBe(
       "Players see: the engine's picture",
     );
-    $("title-picture-engine").click();
+    const REF = { dataset: "art", part: "screens", key: "TitleBackdrop" } as const;
+    const askRow = () => [...sent].reverse().find((s) => s.kind === "row");
+    const answer = (row: Partial<ContentRowDetail> | null) =>
+      p.receive({
+        t: "contentRow",
+        seq: askRow()?.seq ?? 0,
+        row:
+          row === null
+            ? null
+            : {
+                ...REF,
+                keyField: "name",
+                readOnly: false,
+                status: null,
+                pack: null,
+                published: null,
+                draft: null,
+                ...row,
+              },
+      });
+    const engine = $<HTMLButtonElement>("title-picture-engine");
+    // Nothing is asked until the page shows its art.
+    expect(askRow()).toBeUndefined();
+    expect(engine.disabled).toBe(true);
+    p.onShow();
+    // No upload anywhere: nothing to take out.
+    expect(askRow()?.args).toEqual([REF]);
+    answer(null);
     await settle();
-    const sent = last("draft");
-    expect(sent?.args).toEqual([
-      { dataset: "art", part: "screens", key: "TitleBackdrop" },
-      "remove",
-      null,
-    ]);
-    p.receive({ t: "contentResult", seq: sent?.seq ?? 0, ok: true, text: "Saved." });
+    expect(engine.disabled).toBe(true);
+    // An upload only the draft holds (reopened: the panel reads it back) is discarded, not removed.
+    const file = "b".repeat(64);
+    p.onShow();
+    answer({ draft: { op: "set", data: { name: "TitleBackdrop", file }, author: "Admin" } });
+    await settle();
+    expect(engine.disabled).toBe(false);
+    expect(section.querySelectorAll("figcaption")[1]?.textContent).toBe("In the draft");
+    engine.click();
+    await settle();
+    expect(last("draft")).toBeUndefined();
+    const discard = last("discard");
+    expect(discard?.args?.[0]).toEqual(REF);
+    p.receive({ t: "contentResult", seq: discard?.seq ?? 0, ok: true, text: "Out." });
+    await settle();
+    expect(section.querySelector(".content-status")?.textContent).toContain("out of the draft");
+    // A published upload is removed, and the pack's comes back once published.
+    answer({
+      pack: { name: "TitleBackdrop", file: "c".repeat(64) },
+      published: { name: "TitleBackdrop", file },
+    });
+    await settle();
+    engine.click();
+    await settle();
+    const sentDraft = last("draft");
+    expect(sentDraft?.args).toEqual([REF, "remove", null]);
+    p.receive({ t: "contentResult", seq: sentDraft?.seq ?? 0, ok: true, text: "Saved." });
     await settle();
     expect(section.querySelector(".content-status")?.textContent).toContain("In the draft");
+    // The pack's own picture alone is no upload: nothing to take out.
+    answer({
+      pack: { name: "TitleBackdrop", file: "c".repeat(64) },
+      published: { name: "TitleBackdrop", file: "c".repeat(64) },
+    });
+    await settle();
+    expect(engine.disabled).toBe(true);
   });
 
   test("with no art to draw them, only the uploads are offered", () => {
