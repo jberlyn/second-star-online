@@ -810,6 +810,7 @@ body {
   background: var(--ui-wood-5);
 }
 .control-panel-btn:focus-visible,
+.control-panel-chat-toggle:focus-visible,
 .control-panel-link:focus-visible,
 .control-panel-row-open:focus-visible {
   outline: 2px solid var(--ui-purple-light);
@@ -905,7 +906,13 @@ body {
   margin: 24px;
   color: var(--ui-text-dim);
 }
+.control-panel-settings {
+  display: flex;
+  min-height: 100%;
+}
 .control-panel-settings .settings {
+  flex: 1;
+  min-width: 0;
   position: static;
   background: none;
 }
@@ -3955,12 +3962,44 @@ body {
 .control-panel-chat {
   flex: none;
   border-top: 1px solid var(--ui-line-strong);
-  background: var(--ui-wood-2);
 }
 .control-panel-footer {
-  padding: 6px 8px;
+  background: var(--ui-wood-2);
+  padding: 2px 8px;
+}
+.control-panel-chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ui-text-soft);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.control-panel-chat-toggle:hover {
+  background: var(--ui-wood-4);
+}
+.control-panel-chat-toggle[aria-expanded="true"] {
+  background: var(--ui-purple-dark);
+  color: var(--ui-text);
+}
+.control-panel-chat-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: translateY(1px) rotate(-45deg);
+}
+.control-panel-chat-toggle[aria-expanded="true"]::after {
+  transform: translateY(-1px) rotate(135deg);
 }
 .control-panel-chat {
+  background: color-mix(in srgb, var(--ui-wood-1) 78%, #000);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(80px, 22%);
   grid-template-rows: auto minmax(0, 1fr) auto;

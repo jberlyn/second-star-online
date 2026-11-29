@@ -131,7 +131,7 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   footer.hidden = true;
   const toggle = action(document.createElement("button"), "control-panel-chat-toggle");
   toggle.type = "button";
-  toggle.className = "control-panel-btn";
+  toggle.className = "control-panel-chat-toggle";
   toggle.textContent = "Admin Chat";
   toggle.setAttribute("aria-expanded", "false");
   footer.append(toggle);

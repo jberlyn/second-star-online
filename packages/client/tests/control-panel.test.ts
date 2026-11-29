@@ -522,6 +522,8 @@ describe("switching between the game and the Control Panel", () => {
       throw new Error("Admin Chat controls are missing");
     }
     expect(dock.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-controls")).toBe(dock.id);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(c.sent.at(-1)).toEqual({ t: "roomEnter", room: "admin" });
@@ -542,6 +544,7 @@ describe("switching between the game and the Control Panel", () => {
     click(toggle);
     c.onMessage({ t: "permissions", permissions: ["settings"] });
     expect(toggle.parentElement?.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(dock.hidden).toBe(true);
     expect(dock.querySelector('[role="log"]')?.textContent).toBe("");
     expect(c.sent.at(-1)).toEqual({ t: "roomLeave" });
