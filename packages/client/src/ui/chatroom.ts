@@ -45,8 +45,7 @@ export interface RoomActions {
   logchat(file: string, text: string): void;
 }
 
-export interface ChatRoomWindow {
-  window: GameWindow;
+interface ChatRoomView {
   enter(title: string, entering: string, users: readonly string[]): void;
   line(text: string): void;
   user(name: string, on: boolean): void;
@@ -55,6 +54,11 @@ export interface ChatRoomWindow {
   readonly users: readonly string[];
   readonly input: HTMLInputElement;
   setMaxChars(n: number): void;
+  clear(): void;
+}
+
+export interface ChatRoomWindow extends ChatRoomView {
+  window: GameWindow;
 }
 
 export function createChatRoomWindow(
@@ -65,32 +69,11 @@ export function createChatRoomWindow(
   const stage = document.createElement("div");
   stage.className = "im-stage room-stage";
   const art = place(artImg(a, "ChatWindow", 1, "im-art"), ROOM_RECTS.art, "im-abs");
-  const title = place(document.createElement("div"), ROOM_RECTS.title, "im-abs");
-  title.classList.add("room-title");
-  const chat = place(document.createElement("div"), ROOM_RECTS.chat, "im-abs");
-  chat.classList.add("room-text", "room-chat");
-  chat.setAttribute("role", "log");
-  const userList = place(document.createElement("div"), ROOM_RECTS.users, "im-abs");
-  userList.classList.add("room-text", "room-users");
-  userList.setAttribute("aria-label", "In this room");
-  const input = place(gameInput("room-chat-input"), ROOM_RECTS.input, "im-abs");
-  input.classList.add("room-input");
-  input.type = "text";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-  input.maxLength = 200;
-  input.enterKeyHint = "send";
-  input.setAttribute("aria-label", "Room chat");
-  stage.append(art, title, chat, userList, input);
-
-  let log = "";
-  let users: string[] = [];
-  const draw = () => {
-    chat.textContent = log;
-    chat.scrollTop = chat.scrollHeight;
-    userList.textContent = users.map((u) => `${u}\n`).join("");
-  };
-
+  const fields = roomFields("room-chat-input", "Room chat");
+  for (const key of ["title", "chat", "users", "input"] as const) {
+    place(fields[key], ROOM_RECTS[key], "im-abs");
+  }
+  stage.append(art, fields.title, fields.chat, fields.users, fields.input);
   const win = layer.create({
     title: CHAT_SOCIAL_TEXT.roomWindowTitle,
     name: "room",
@@ -99,6 +82,62 @@ export function createChatRoomWindow(
     body: stage,
     onClose: () => act.leave(),
   });
+  const view = chatRoomView(fields, act);
+  const { enter, restore } = view;
+  return Object.assign(view, {
+    window: win,
+    enter(title: string, entering: string, users: readonly string[]) {
+      enter(title, entering, users);
+      win.open();
+    },
+    restore(text: string) {
+      restore(text);
+      win.open();
+    },
+  });
+}
+
+export function createDockedChatRoom(act: Omit<RoomActions, "leave">) {
+  const el = document.createElement("section");
+  el.className = "control-panel-chat";
+  el.setAttribute("aria-label", "Admin Chat");
+  const fields = roomFields("control-panel-chat-input", "Admin Chat message");
+  fields.title.textContent = "Admin Chat";
+  el.append(fields.title, fields.chat, fields.users, fields.input);
+  return Object.assign(chatRoomView(fields, act), { el });
+}
+
+function roomFields(inputAction: string, inputLabel: string) {
+  const title = document.createElement("div");
+  title.className = "room-title";
+  const chat = document.createElement("div");
+  chat.className = "room-text room-chat";
+  chat.setAttribute("role", "log");
+  const users = document.createElement("div");
+  users.className = "room-text room-users";
+  users.setAttribute("aria-label", "In this room");
+  const input = gameInput(inputAction);
+  input.classList.add("room-input");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.maxLength = 200;
+  input.enterKeyHint = "send";
+  input.setAttribute("aria-label", inputLabel);
+  return { title, chat, users, input };
+}
+
+function chatRoomView(
+  { title, chat, users: userList, input }: ReturnType<typeof roomFields>,
+  act: Omit<RoomActions, "leave">,
+): ChatRoomView {
+  let log = "";
+  let users: string[] = [];
+  const draw = () => {
+    chat.textContent = log;
+    chat.scrollTop = chat.scrollHeight;
+    userList.textContent = users.map((u) => `${u}\n`).join("");
+  };
 
   input.addEventListener("keydown", (e) => {
     e.stopPropagation();
@@ -120,7 +159,6 @@ export function createChatRoomWindow(
   });
 
   return {
-    window: win,
     input,
     get log() {
       return log;
@@ -137,7 +175,6 @@ export function createChatRoomWindow(
       input.value = "";
       log = `${log}\n${entering}\n\n`;
       draw();
-      win.open();
     },
     line(text) {
       log = `${log}${text}\n`;
@@ -161,7 +198,12 @@ export function createChatRoomWindow(
       if (input.value === "") {
         input.value = text;
       }
-      win.open();
+    },
+    clear() {
+      input.value = "";
+      log = "";
+      users = [];
+      draw();
     },
   };
 }

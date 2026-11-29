@@ -97,7 +97,7 @@ import { createBoardWindow } from "./ui/board.ts";
 import { createCharactersPage } from "./ui/characters.ts";
 import { createCharMenu } from "./ui/charmenu.ts";
 import { createChatInput, createChatLog } from "./ui/chat.ts";
-import { createChatRoomWindow } from "./ui/chatroom.ts";
+import { createChatRoomWindow, createDockedChatRoom } from "./ui/chatroom.ts";
 import { createCheckersWindow } from "./ui/checkers.ts";
 import { createClassWindow } from "./ui/class-window.ts";
 import { type AreaPage, type AreaTab, createAreaPage } from "./ui/content-area-page.ts";
@@ -390,6 +390,13 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       // 1.6's sub-movie call failed and printed nothing (an assumption: 1.6's files do not say);
       // SSO prints it.
       chat.add(CHAT_SOCIAL_TEXT.logging, 0);
+    },
+  });
+  const adminChat = createDockedChatRoom({
+    say: (text) => send({ t: "roomSay", text }),
+    logchat: (file, text) => {
+      saveTextFile(file, text);
+      adminChat.line(CHAT_SOCIAL_TEXT.logging);
     },
   });
   /** Your character's name (the IM reply echo). */
@@ -1214,6 +1221,17 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     // The classic editors are its World and NPCs pages now (issues #32, #33).
     links: [],
     actions: { returnToGame: menuActions.returnToGame },
+    adminChat: {
+      el: adminChat.el,
+      open() {
+        adminChat.input.disabled = true;
+        send({ t: "roomEnter", room: "admin" });
+      },
+      close() {
+        send({ t: "roomLeave" });
+      },
+      clear: adminChat.clear,
+    },
     can: (permission) => permissions.has(permission),
   });
   /** Out of an editor or the Control Panel: open questions close and unsaved drafts go. */
@@ -1637,6 +1655,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       case "welcome":
         chatInput.maxLength = msg.rules.chatMaxChars;
         room.setMaxChars(msg.rules.chatMaxChars);
+        adminChat.setMaxChars(msg.rules.chatMaxChars);
         myName = msg.name;
         friendsReady = false;
         onlineFriends = new Set();
@@ -1973,6 +1992,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       case "rules":
         chatInput.maxLength = msg.rules.chatMaxChars;
         room.setMaxChars(msg.rules.chatMaxChars);
+        adminChat.setMaxChars(msg.rules.chatMaxChars);
         return;
       case "restore":
         restoreTo(msg.text, msg.restoreTo);
@@ -2121,13 +2141,27 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         ims.echo(msg.to, msg.text);
         return;
       case "room":
-        room.enter(msg.title, msg.entering, msg.users);
+        if (editing !== "controlPanel") {
+          room.enter(msg.title, msg.entering, msg.users);
+        } else if (controlPanel.adminChatOpen) {
+          adminChat.enter(msg.title, msg.entering, msg.users);
+          adminChat.input.disabled = false;
+          adminChat.input.focus();
+        }
         return;
       case "roomLine":
-        room.line(msg.text);
+        if (editing !== "controlPanel") {
+          room.line(msg.text);
+        } else if (controlPanel.adminChatOpen) {
+          adminChat.line(msg.text);
+        }
         return;
       case "roomUser":
-        room.user(msg.name, msg.on);
+        if (editing !== "controlPanel") {
+          room.user(msg.name, msg.on);
+        } else if (controlPanel.adminChatOpen) {
+          adminChat.user(msg.name, msg.on);
+        }
         return;
       case "who":
         who.show(msg.names);
@@ -2272,7 +2306,11 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         chatInput.value = text;
       }
     } else if (target.kind === "room") {
-      room.restore(text);
+      if (editing !== "controlPanel") {
+        room.restore(text);
+      } else if (controlPanel.adminChatOpen) {
+        adminChat.restore(text);
+      }
     } else if (target.kind === "im") {
       ims.restoreReply(target.to, text);
     } else {

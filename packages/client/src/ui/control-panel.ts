@@ -56,12 +56,14 @@ export interface ControlPanelOptions {
   pages: readonly PanelPage[];
   links: readonly PanelLink[];
   actions: ControlPanelActions;
+  adminChat?: { el: HTMLElement; open(): void; close(): void; clear(): void };
   /** Whether your role holds a permission, as the server last said. */
   can(permission: Permission): boolean;
 }
 
 export interface ControlPanel {
   readonly el: HTMLElement;
+  readonly adminChatOpen: boolean;
   /** The page showing, or null. */
   readonly page: string | null;
   /** Shows the Control Panel: the last page you had open, if you may still use it, else the first listed. */
@@ -123,6 +125,46 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   back.textContent = "Return to Game";
   back.addEventListener("click", () => guard(actions.returnToGame, "return to the game"));
   root.append(notice, body);
+  const adminChat = opts.adminChat;
+  const footer = document.createElement("div");
+  footer.className = "control-panel-footer";
+  footer.hidden = true;
+  const toggle = action(document.createElement("button"), "control-panel-chat-toggle");
+  toggle.type = "button";
+  toggle.className = "control-panel-btn";
+  toggle.textContent = "Admin Chat";
+  toggle.setAttribute("aria-expanded", "false");
+  footer.append(toggle);
+  if (adminChat) {
+    adminChat.el.id = "control-panel-admin-chat";
+    adminChat.el.hidden = true;
+    toggle.setAttribute("aria-controls", adminChat.el.id);
+    root.append(adminChat.el, footer);
+  }
+  const setChatOpen = (open: boolean) => {
+    if (!adminChat || open === !adminChat.el.hidden) {
+      return;
+    }
+    adminChat.el.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      adminChat.open();
+    } else {
+      adminChat.close();
+    }
+  };
+  const refreshChat = () => {
+    footer.hidden = !opts.can("adminChat");
+    if (footer.hidden) {
+      setChatOpen(false);
+      adminChat?.clear();
+    }
+  };
+  toggle.addEventListener("click", () => {
+    if (adminChat && opts.can("adminChat")) {
+      setChatOpen(adminChat.el.hidden);
+    }
+  });
 
   let current: PanelPage | null = null;
   /** The page to come back to when the Control Panel opens again. */
@@ -248,6 +290,9 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
 
   return {
     el: root,
+    get adminChatOpen() {
+      return adminChat !== undefined && !adminChat.el.hidden;
+    },
     get page() {
       return current?.id ?? null;
     },
@@ -255,11 +300,13 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       closeQuestions();
       notice.hidden = true;
       notice.textContent = "";
+      refreshChat();
       drawSidebar();
       show(allowed().find((p) => p.id === last) ?? first());
     },
     go,
     refresh() {
+      refreshChat();
       drawSidebar();
       if (current && !allowed().includes(current)) {
         // A page you may no longer use drops what it held, even with changes.
@@ -274,11 +321,14 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       }
     },
     close() {
+      setChatOpen(false);
       closeQuestions();
       current?.onHide?.();
       current = null;
     },
     reset() {
+      setChatOpen(false);
+      adminChat?.clear();
       closeQuestions();
       current?.onHide?.();
       current = null;

@@ -3922,6 +3922,56 @@ body {
     monospace;
 }
 
+.control-panel-footer,
+.control-panel-chat {
+  flex: none;
+  border-top: 1px solid var(--ui-line-strong);
+  background: var(--ui-wood-2);
+}
+.control-panel-footer {
+  padding: 6px 8px;
+}
+.control-panel-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 22%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  box-sizing: border-box;
+  height: min(230px, 42%);
+  padding: 8px 12px;
+}
+.control-panel-chat[hidden] {
+  display: none;
+}
+.control-panel-chat .room-title,
+.control-panel-chat .room-input {
+  grid-column: 1 / -1;
+}
+.control-panel-chat .room-title,
+.control-panel-chat .room-text,
+.control-panel-chat .room-input {
+  color: inherit;
+  font: inherit;
+}
+.control-panel-chat .room-title {
+  font-weight: 600;
+}
+.control-panel-chat .room-users {
+  padding-left: 8px;
+  border-left: 1px solid var(--ui-line-strong);
+  white-space: pre-wrap;
+}
+.control-panel-chat .room-input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 4px;
+  background: var(--ui-wood-3);
+}
+.control-panel-chat .room-input:focus-visible {
+  outline: auto;
+}
+
 /* ---- the Friends window and player bios ---------------------------------------------------- */
 /* Friends (Friendsgui, 120×240, white stage): the list as the Who window's, Geneva 12 white. */
 .friends-list {

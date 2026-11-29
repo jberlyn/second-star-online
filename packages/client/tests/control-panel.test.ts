@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { AssetIndex } from "@secondstaronline/data";
 import {
+  type ClientMsg,
   MODERATOR,
   PERMISSIONS,
   type Permission,
@@ -437,8 +438,8 @@ describe("the Control Panel's shared parts", () => {
 });
 
 describe("switching between the game and the Control Panel", () => {
-  const conn = (): Connection & { sent: { t: string }[] } => {
-    const sent: { t: string }[] = [];
+  const conn = (): Connection & { sent: ClientMsg[] } => {
+    const sent: ClientMsg[] = [];
     return {
       sent,
       send: (m) => sent.push(m),
@@ -506,6 +507,49 @@ describe("switching between the game and the Control Panel", () => {
     c.onMessage(SNAPSHOT);
     expect(root.querySelector(".control-panel")).toBeNull();
     expect(root.querySelector(".menu-bar")?.isConnected).toBe(true);
+    app.stop();
+  });
+
+  test("Admin Chat docks in the Control Panel and follows its permission and lifecycle", () => {
+    const { root, c, app } = start(["settings", "adminChat"]);
+    c.onMessage({ t: "controlPanel" });
+    const toggle = root.querySelector<HTMLButtonElement>(
+      '[data-action="control-panel-chat-toggle"]',
+    );
+    const dock = root.querySelector<HTMLElement>(".control-panel-chat");
+    const input = dock?.querySelector("input");
+    if (!toggle || !dock || !input) {
+      throw new Error("Admin Chat controls are missing");
+    }
+    expect(dock.hidden).toBe(true);
+    click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(c.sent.at(-1)).toEqual({ t: "roomEnter", room: "admin" });
+    expect(input.disabled).toBe(true);
+    c.onMessage({ t: "room", title: "Admin Chat", entering: "Entering Admin Chat", users: ["Me"] });
+    c.onMessage({ t: "roomUser", name: "Ann", on: true });
+    c.onMessage({ t: "roomLine", text: "Ann: hello" });
+    expect(dock.querySelector(".room-users")?.textContent).toContain("Ann");
+    expect(dock.querySelector('[role="log"]')?.textContent).toContain("Ann: hello");
+    expect(root.querySelector(".window-layer")).toBeNull();
+    expect(input.disabled).toBe(false);
+    input.value = "Hi";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(c.sent.at(-1)).toEqual({ t: "roomSay", text: "Hi" });
+    click(toggle);
+    expect(dock.hidden).toBe(true);
+    expect(c.sent.at(-1)).toEqual({ t: "roomLeave" });
+    click(toggle);
+    c.onMessage({ t: "permissions", permissions: ["settings"] });
+    expect(toggle.parentElement?.hidden).toBe(true);
+    expect(dock.hidden).toBe(true);
+    expect(dock.querySelector('[role="log"]')?.textContent).toBe("");
+    expect(c.sent.at(-1)).toEqual({ t: "roomLeave" });
+    c.onMessage({ t: "permissions", permissions: ["settings", "adminChat"] });
+    click(toggle);
+    c.onMessage({ t: "editor", editing: false });
+    expect(dock.hidden).toBe(true);
+    expect(c.sent.at(-1)).toEqual({ t: "roomLeave" });
     app.stop();
   });
 
