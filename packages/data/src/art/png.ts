@@ -369,3 +369,16 @@ export function blit(dst: Rgba, src: Rgba, dx: number, dy: number): void {
     dst.data.set(src.data.subarray(from, from + src.width * 4), ((dy + y) * dst.width + dx) * 4);
   }
 }
+
+/** Returns the top-left `width × height` sub-image of `src`. */
+export function crop(src: Rgba, width: number, height: number): Rgba {
+  if (width < 1 || height < 1 || width > src.width || height > src.height) {
+    throw new Error(`cannot crop ${src.width}×${src.height} image to ${width}×${height}`);
+  }
+  const dst = createRgba(width, height);
+  for (let y = 0; y < height; y++) {
+    const from = y * src.width * 4;
+    dst.data.set(src.data.subarray(from, from + width * 4), y * width * 4);
+  }
+  return dst;
+}

@@ -30,11 +30,11 @@ An entry uses this shape; `Pinned by` is optional:
 | Section | Entries |
 |---|---:|
 | [Design changes](#design-changes) | 90 |
-| [Fixed bugs](#fixed-bugs) | 303 |
+| [Fixed bugs](#fixed-bugs) | 304 |
 | [Kept on purpose](#kept-on-purpose) | 12 |
 | [Server authority and exploits](#server-authority-and-exploits) | 140 |
 | [Not in SSO](#not-in-sso) | 39 |
-| **Total** | **584** |
+| **Total** | **585** |
 
 By system (the code folder that holds the change):
 
@@ -44,7 +44,7 @@ By system (the code folder that holds the change):
 | casino | [16](#casino) | [3](#server-side-casino) |
 | chat | [12](#chat) | [7](#server-side-chat) |
 | combat | [28](#combat) | [7](#server-side-combat) |
-| core | [3](#core) | [11](#server-side-core) |
+| core | [4](#core) | [11](#server-side-core) |
 | crafting | [29](#crafting) | [8](#server-side-crafting) |
 | economy | [35](#economy) | [15](#server-side-economy) |
 | housing | [19](#housing) | [6](#server-side-housing) |
@@ -1522,6 +1522,15 @@ Deliberate changes to how the game plays, what it contains, or where it runs.
 - **Why:** One character should not change hands when it turns around.
 - **In the code:** `assets/original-sidecars.json`; `packages/data/src/art/mirror.ts` (`mirrorPaperdoll`, `centreLine2`, `mirrorBody`, `checkMirroredFlags`), `packages/data/build/assets-lib/original-sidecars.ts` (`checkOriginalSidecars`), `packages/data/build/assets.ts` (`buildAssets`), `packages/data/build/data.ts` (`renderRects`)
 - **Pinned by:** `bug fixed: from behind, a character holds the shield in the left hand and the weapon in the right`, `original sidecars: every paperdoll north frame and the listed bodies' north frames are mirrored, nothing else` and `added art marked mirrored is flipped in the atlas and its hit rect` (packages/data/tests/assets.test.ts)
+
+#### Coastline tiles C6, W6, J6 and M6 have no white edge line
+- **Kind:** Bug fixed
+- **What you notice:** The grass-to-water cliff tiles `C6`, `W6`, `J6` and `M6` fit cleanly in their 32×32 cells with no stray 1-pixel white line bleeding into adjacent tiles (such as the vertical white line beside `C6` on Map 4's upper layer).
+- **1.6:** Four `MapGFX` coastline bitmaps were cut 1 pixel too wide or tall from a white sheet (`C6` was 33×33; `W6`, `J6` and `M6` were 32×33), leaving a 1-pixel white strip along column 32 and/or row 32 even though their registration points were `(16, 16)` and their tile art filled the top-left 32×32. On layer 1 neighbouring opaque tiles hid the extra pixel, but on upper layers (next to transparent `G3`) or in the palette the white edge showed through.
+- **SSO:** The asset build crops `C6`, `W6`, `J6` and `M6` to their top-left 32×32 pixels before packing the Classic `tiles` atlas, leaving every original map tile except `CHURCH` at 32×32.
+- **Why:** The extra pixel was a cropping mistake in the 1.6 tile art, not part of the coastline.
+- **In the code:** `packages/data/src/art/png.ts` (`crop`); `packages/data/build/assets.ts` (`OVERSIZED_TILES`, `buildAssets`)
+- **Pinned by:** `bug fixed: coastline tiles C6, W6, J6 and M6 crop their stray 1 px white borders to 32×32` (packages/data/tests/assets.test.ts)
 
 ### crafting
 

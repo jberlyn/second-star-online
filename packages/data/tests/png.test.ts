@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
 
-import { createRgba, decodePng, encodePng } from "../src/art/png.ts";
+import { createRgba, crop, decodePng, encodePng } from "../src/art/png.ts";
 
 function chunk(type: string, body: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + body.length);
@@ -118,6 +118,21 @@ describe("PNG decoder", () => {
     const src = createRgba(3, 2);
     src.data.set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
     expect(decodePng(encodePng(src))).toEqual(src);
+  });
+
+  test("crop keeps the top-left sub-image and refuses out-of-range sizes", () => {
+    const src = createRgba(3, 2);
+    for (let y = 0; y < 2; y++) {
+      for (let x = 0; x < 3; x++) {
+        src.data.set([x, y, x + y, 255], (y * 3 + x) * 4);
+      }
+    }
+    const out = crop(src, 2, 1);
+    expect([out.width, out.height]).toEqual([2, 1]);
+    expect(px(out, 0, 0)).toEqual([0, 0, 0, 255]);
+    expect(px(out, 1, 0)).toEqual([1, 0, 1, 255]);
+    expect(() => crop(src, 4, 2)).toThrow("cannot crop 3×2 image to 4×2");
+    expect(() => crop(src, 0, 1)).toThrow("cannot crop 3×2 image to 0×1");
   });
 
   test("an image past maxSide is refused before it is inflated", () => {

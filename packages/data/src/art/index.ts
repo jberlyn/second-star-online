@@ -23,6 +23,7 @@ export {
 export {
   blit,
   createRgba,
+  crop,
   type DecodeOptions,
   decodePng,
   encodePng,

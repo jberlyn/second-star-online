@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildAssets, renderUsage, USAGE_PATH } from "../build/assets.ts";
+import { buildAssets, OVERSIZED_TILES, renderUsage, USAGE_PATH } from "../build/assets.ts";
 import { listAdded } from "../build/assets-lib/added.ts";
 import { applyKey, ruleForUsage } from "../build/assets-lib/key.ts";
 import { keyedOriginal } from "../build/assets-lib/load.ts";
@@ -25,7 +25,7 @@ import type { ManifestBitmap } from "../build/assets-lib/select.ts";
 import { renderRects } from "../build/data.ts";
 import { centreLine2, mirrorBody, mirrorPaperdoll } from "../src/art/mirror.ts";
 import { pack } from "../src/art/pack.ts";
-import { createRgba, decodePng, encodePng, type Rgba } from "../src/art/png.ts";
+import { createRgba, crop, decodePng, encodePng, type Rgba } from "../src/art/png.ts";
 import type { AssetIndex, PackArtIndex } from "../src/assets.ts";
 
 /**
@@ -813,4 +813,55 @@ describe("ship rider frames (assets/added/bodies/55-*, 56-*)", () => {
       expect({ body, mismatched }).toEqual({ body, mismatched: 0 });
     }
   });
+});
+
+describe("oversized coastline tiles", () => {
+  test("bug fixed: coastline tiles C6, W6, J6 and M6 crop their stray 1 px white borders to 32×32", () => {
+    const a = join(tmp, "a");
+    buildAssets({ outDir: a, addedDir: join(tmp, "no-added") });
+    const index = readBuilt(a);
+    const repo = join(import.meta.dir, "../../..");
+
+    // Every original MapGFX tile except the full-screen CHURCH backdrop builds to 32×32.
+    const non32 = Object.entries(index.atlases.tiles.sprites)
+      .filter(([key, [, , , w, h]]) => key !== "church" && (w !== 32 || h !== 32))
+      .map(([key, [, , , w, h]]) => `${key}:${w}x${h}`);
+    expect(non32).toEqual([]);
+
+    const manifest = new Map<string, ManifestBitmap>();
+    for (const line of readFileSync(
+      join(repo, "assets/original/main/layout/cast-manifest.jsonl"),
+      "utf8",
+    ).split("\n")) {
+      const r = line ? (JSON.parse(line) as ManifestBitmap) : null;
+      if (r?.cast === "MapGFX" && r.type === "bitmap" && !manifest.has(r.name.toLowerCase())) {
+        manifest.set(r.name.toLowerCase(), r);
+      }
+    }
+
+    const sheets = new Map<string, Rgba>();
+    for (const key of OVERSIZED_TILES) {
+      const b = manifest.get(key) as ManifestBitmap;
+      expect(b.width > 32 || b.height > 32, key).toBe(true);
+      const [sheetIdx, sx, sy, w, h, regX, regY] = index.atlases.tiles.sprites[key] as number[];
+      expect([w, h, regX, regY], key).toEqual([32, 32, 16, 16]);
+      const file = index.atlases.tiles.sheets[sheetIdx as number] as string;
+      let sheet = sheets.get(file);
+      if (!sheet) {
+        sheet = decodePng(new Uint8Array(readFileSync(join(a, file))));
+        sheets.set(file, sheet);
+      }
+      const built = createRgba(32, 32);
+      for (let y = 0; y < 32; y++) {
+        built.data.set(
+          sheet.data.subarray(
+            (((sy as number) + y) * sheet.width + (sx as number)) * 4,
+            (((sy as number) + y) * sheet.width + (sx as number) + 32) * 4,
+          ),
+          y * 32 * 4,
+        );
+      }
+      expect(built, key).toEqual(crop(keyedOriginal(repo, b), 32, 32));
+    }
+  }, 60_000);
 });

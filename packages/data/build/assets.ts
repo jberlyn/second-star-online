@@ -27,7 +27,7 @@ import { join, relative } from "node:path";
 
 import { centreLine2, mirrorBody, mirrorPaperdoll, standingFrameOf } from "../src/art/mirror.ts";
 import { pack } from "../src/art/pack.ts";
-import { blit, createRgba, decodePng, encodePng, type Rgba } from "../src/art/png.ts";
+import { blit, createRgba, crop, decodePng, encodePng, type Rgba } from "../src/art/png.ts";
 import type {
   AssetIndex,
   AtlasGroup,
@@ -118,7 +118,15 @@ function packAtlas(
 export const ENGINE_SOUNDS: readonly string[] = ["clicksound", "clicksound2"];
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 /** Bump when the build's output format or rules change, so the cache is invalidated. */
-const BUILD_VERSION = 17;
+const BUILD_VERSION = 18;
+/**
+ * Four original 1.6 coastline tiles were cut 1 px too large from a white sheet (`C6` is 33×33;
+ * `W6`, `J6` and `M6` are 32×33), leaving a white strip along column 32 and/or row 32 that bleeds
+ * into neighbouring cells when drawn on upper layers or in the editor. Their registration points
+ * are already (16, 16) and their top-left 32×32 holds the tile art.
+ */
+export const OVERSIZED_TILES: ReadonlySet<string> = new Set(["c6", "j6", "m6", "w6"]);
+const TILE_SIZE = 32;
 
 interface Source {
   name: string;
@@ -380,11 +388,16 @@ export function buildAssets(options: BuildOptions = {}): BuildStats {
   for (const group of groups) {
     const byKey = new Map<string, Source>();
     for (const { b, name } of selection.atlas[group]) {
+      const key = name.toLowerCase();
       const side = originalSides.get(originalSidecarKey(b.cast, name));
-      byKey.set(name.toLowerCase(), {
+      const raw = load(b);
+      byKey.set(key, {
         name,
-        key: name.toLowerCase(),
-        img: load(b),
+        key,
+        img:
+          group === "tiles" && OVERSIZED_TILES.has(key)
+            ? () => crop(raw(), TILE_SIZE, TILE_SIZE)
+            : raw,
         regX: b.regX,
         regY: b.regY,
         rule: ATLAS_RULE,
