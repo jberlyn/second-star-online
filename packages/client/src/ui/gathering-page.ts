@@ -28,9 +28,11 @@ import {
   fishingPreview,
   type GatheringNodeView,
   gatherPreview,
+  isTileCode,
   nodeToolTiers,
   previewCap,
   TICK_HZ,
+  TILE_CODE_RULE,
   TILE_SIZE,
   xpPreview,
 } from "@secondstaronline/shared";
@@ -825,7 +827,7 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
     l.append(b, ` ${label}`);
     return l;
   };
-  /** Two-letter tile codes typed comma-separated; null (and an error) when one does not read. */
+  /** Tile codes typed comma-separated; null (and an error) when one does not read. */
   const codes = (value: readonly string[] | undefined, label: string, input: HTMLInputElement) => {
     input.value = (value ?? []).join(", ");
     return (t: string): string[] | null => {
@@ -833,8 +835,8 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
         .split(",")
         .map((x) => x.trim())
         .filter((x) => x !== "");
-      if (!parts.every((x) => x.length === 2)) {
-        invalid.set(input, `${label}: two-letter tile codes, comma-separated`);
+      if (!parts.every(isTileCode)) {
+        invalid.set(input, `${label}: tile codes (${TILE_CODE_RULE}), comma-separated`);
         return null;
       }
       invalid.delete(input);
@@ -1262,7 +1264,7 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
           },
           tilesList.id,
         ),
-        "Its two-letter code on the map's object layer, such as S3.",
+        "Its tile code on the map's object layer, such as S3.",
       ),
       labelled(
         "Turns into",
@@ -2140,11 +2142,7 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
           "Fishing",
           `Players fish by using a fishing tool while facing water. ${skill ? `It trains ${skillName(skill)}.` : "No skill is set as the fishing skill, so fishing is off."}`,
           true,
-          labelled(
-            "Water tiles",
-            water,
-            "Two-letter tile codes players can fish in, comma-separated.",
-          ),
+          labelled("Water tiles", water, "Tile codes players can fish in, comma-separated."),
           labelled(
             "Catches before a spot runs out",
             int(
@@ -2253,8 +2251,8 @@ export function createGatheringPage(actions: GatheringPageActions, assets?: Asse
           .split(",")
           .map((x) => x.trim())
           .filter((x) => x !== "");
-        if (!parts.every((x) => x.length === 2)) {
-          invalid.set(soil, "Seeds plant on: two-letter tile codes, comma-separated");
+        if (!parts.every(isTileCode)) {
+          invalid.set(soil, `Seeds plant on: tile codes (${TILE_CODE_RULE}), comma-separated`);
         } else {
           invalid.delete(soil);
           f.seedTest = parts.length === 0 ? "" : `*${parts.join("*")}*`;

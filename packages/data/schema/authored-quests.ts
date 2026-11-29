@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 
+import { tileCodeSchema } from "./tiles.ts";
 import { conditionSchema, effectSchema, questIdSchema } from "./vocabulary.ts";
 
 const name = z.string().trim().min(1).max(80);
@@ -68,7 +69,7 @@ export const gatherObjectiveSchema = z.strictObject({
   id: objectiveId,
   gather: z.string().trim().min(1).max(40),
   count,
-  tile: z.string().length(2).optional(),
+  tile: tileCodeSchema.optional(),
 });
 
 export const objectiveSchema = z.union([

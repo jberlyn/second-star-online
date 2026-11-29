@@ -20,6 +20,7 @@ import {
   type PictureTransparency,
   type Pixels,
   paperdollLayersWith,
+  TILE_CODE_RULE,
   TILE_FLAGS,
   TILE_SHEET_MAX,
   TILE_SIZE,
@@ -576,7 +577,7 @@ export function createTiles(opts: TilesOptions): Tiles {
 
   function updateButtons(): void {
     const has = code !== null && view !== null;
-    // An engine fixture's longer code can be named and flagged, but not walked on or painted.
+    // A catalogue name that is not a tile code can be named and flagged, but not walked on or painted.
     const tileCode = code !== null && isTileCode(code);
     // While a picture is being read or uploaded, nothing else is sent: its answer could cross.
     const held = busy || picking;
@@ -660,7 +661,7 @@ export function createTiles(opts: TilesOptions): Tiles {
     title.textContent = r?.name ? `Tile ${code} · ${r.name}` : `Tile ${code}`;
     const src = tileSource(view, code);
     source.textContent = !isTileCode(code)
-      ? `${code} is an engine fixture's name, not a 2-character tile code: it can be named and flagged, but not made walkable or given a picture.`
+      ? `${code} is not a tile code (${TILE_CODE_RULE}): it can be named and flagged, but not made walkable or given a picture.`
       : src.kind === "upload"
         ? "Its picture is an upload."
         : src.kind === "pack"

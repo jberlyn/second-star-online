@@ -10,10 +10,11 @@
 import { z } from "zod";
 
 import { levelOddsSchema, requirementSchema, toolCanSchema } from "./common.ts";
+import { tileCodeSchema } from "./tiles.ts";
 
 const gtRow = z.strictObject({ gt: z.number().int(), value: z.number().int() });
 const ltRow = z.strictObject({ lt: z.number().int(), value: z.number().int() });
-const tilePair = z.strictObject({ from: z.string().length(2), to: z.string().length(2) });
+const tilePair = z.strictObject({ from: tileCodeSchema, to: tileCodeSchema });
 const sound = z.strictObject({ name: z.string().min(1), ch: z.number().int().min(1).max(8) });
 const offset = z.tuple([z.number().int(), z.number().int()]);
 
@@ -25,7 +26,7 @@ const offset = z.tuple([z.number().int(), z.number().int()]);
  */
 export const harvestNodeSchema = z.strictObject({
   /** The layer-2 tile. Several nodes may share one: the first a swung tool can work decides. */
-  tile: z.string().length(2),
+  tile: tileCodeSchema,
   can: toolCanSchema.exclude(["Fish", "Water"]),
   /** Only these tools work it (item names, exactly): the Ice Hammer's ice rock. */
   tools: z.array(z.string().min(1)).min(1).optional(),
@@ -35,7 +36,7 @@ export const harvestNodeSchema = z.strictObject({
    * The layer-1 tile under it must be one of these (the shovel's diggable grounds); an empty list
    * passes nowhere.
    */
-  under: z.array(z.string().length(2)).optional(),
+  under: z.array(tileCodeSchema).optional(),
   /** What the node needs of the gatherer; a swing without it is refused, told once per press. */
   requires: requirementSchema.optional(),
   /**
@@ -60,7 +61,7 @@ export const harvestNodeSchema = z.strictObject({
    */
   respawn: z.number().int().min(1).max(604_800).optional(),
   /** Layer 2 becomes this on success. */
-  becomes: z.string().length(2),
+  becomes: tileCodeSchema,
   /** Reads the counter table, and is the skill a success trains. */
   skill: z.string().min(1),
   /** Every success trains the skill by its `gather` progression (the skill must have one). */
@@ -135,7 +136,7 @@ export const gatherDataSchema = z
         .strictObject({
           /** Water on any of these layers can be fished. */
           layers: z.array(z.union([z.literal(1), z.literal(2)])).min(1),
-          waterTiles: z.array(z.string().length(2)).min(1),
+          waterTiles: z.array(tileCodeSchema).min(1),
           /**
            * The effect run every map shows at each cast into water: frames `<fx>-1` …
            * `<fx>-<frames>`, placed at the caster's point plus `fxOffsets` for the facing. Null
@@ -200,12 +201,12 @@ export const gatherDataSchema = z
       farming: z
         .strictObject({
           seedTest: z.string(),
-          seeds: z.array(z.strictObject({ item: z.string(), plants: z.string().length(2) })).min(1),
+          seeds: z.array(z.strictObject({ item: z.string(), plants: tileCodeSchema })).min(1),
           seedPause: z.number().int().positive(),
           /** The skill whose counter a Water tool advances. */
           wateringSkill: z.string().min(1),
           watering: z.array(tilePair).min(1),
-          produce: z.array(z.strictObject({ tile: z.string().length(2), item: z.string() })).min(1),
+          produce: z.array(z.strictObject({ tile: tileCodeSchema, item: z.string() })).min(1),
         })
         .optional(),
       regrowth: z.strictObject({

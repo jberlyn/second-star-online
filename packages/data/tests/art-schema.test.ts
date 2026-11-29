@@ -69,8 +69,15 @@ describe("art rows", () => {
         paperdoll: [{ name: "x", frames: { "f5-s": { file: HASH } } }],
       }).success,
     ).toBe(false);
+    // A tile code is 1 to 8 characters with no space: `abc` is one, a 9th character is not.
     expect(
       artDataSchema.safeParse({ ...EMPTY_ART, tiles: [{ code: "abc", file: HASH }] }).success,
+    ).toBe(true);
+    expect(
+      artDataSchema.safeParse({ ...EMPTY_ART, tiles: [{ code: "abcdefghi", file: HASH }] }).success,
+    ).toBe(false);
+    expect(
+      artDataSchema.safeParse({ ...EMPTY_ART, tiles: [{ code: "a b", file: HASH }] }).success,
     ).toBe(false);
   });
 });

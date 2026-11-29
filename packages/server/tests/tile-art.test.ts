@@ -535,33 +535,38 @@ describe("tiles on a running server", () => {
     }
   });
 
-  test("an engine fixture's long code is refused a picture or walkability, with why", async () => {
+  test("a long tile code is given a picture and made walkable, matched exactly", async () => {
     const server = start();
     try {
-      const fixture = server.content
-        .publishedContent()
-        .tiles.catalogue.find((t) => t.code.length !== 2)?.code as string;
-      expect(fixture).toBeDefined();
+      // Classic's catalogue lists two 6-character codes; neither is walkable or drawn there.
+      const long = server.content.publishedContent().tiles.catalogue.find((t) => t.code.length > 2)
+        ?.code as string;
+      expect(long).toBeDefined();
+      expect(isWhitelisted(long)).toBe(false);
       const set = server.content.draftTile(
         ADMIN,
-        { op: "set", code: fixture, file: tileFile(server, 14), transparency: "alpha" },
+        { op: "set", code: long, file: tileFile(server, 14), transparency: "alpha" },
         world(server),
       );
-      expect(set.ok ? "" : set.error).toContain("not a 2-character tile code");
+      expect(set.ok ? "" : set.error).toBe("");
       const walk = server.content.draftTile(
         ADMIN,
-        { op: "edit", code: fixture, name: "Bells", walkable: true, flags: [] },
+        { op: "edit", code: long, name: "Bells", walkable: true, flags: [] },
         world(server),
       );
-      expect(walk.ok ? "" : walk.error).toContain("cannot be made walkable");
-      // Naming it is fine.
-      expect(
-        server.content.draftTile(
-          ADMIN,
-          { op: "edit", code: fixture, name: "Bells", walkable: false, flags: [] },
-          world(server),
-        ).ok,
-      ).toBe(true);
+      expect(walk.ok ? "" : walk.error).toBe("");
+      expect(server.content.check()).toEqual([]);
+      expect(server.content.publish(ADMIN, server.content.draftRev(), "", world(server)).ok).toBe(
+        true,
+      );
+      // Live: the long code walks, its 2-character prefix and any substring do not.
+      expect(isWhitelisted(long)).toBe(true);
+      expect(isWhitelisted(long.toLowerCase())).toBe(true);
+      expect(isWhitelisted(long.slice(0, 2))).toBe(false);
+      expect(isWhitelisted(long.slice(1, 4))).toBe(false);
+      expect(content().tiles.walkable.some((w) => w.code === long)).toBe(true);
+      const sprites = server.content.builtArt()?.index.atlases.tiles.sprites ?? {};
+      expect(sprites[long.toLowerCase()]).toBeDefined();
     } finally {
       await server.stop();
     }

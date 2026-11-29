@@ -1,11 +1,28 @@
 /** Schema for the editable tile catalogue and walk whitelist. */
 import { z } from "zod";
 
+/** The longest tile code. */
+export const TILE_CODE_MAX = 8;
+
 /**
- * Tile codes are 2 characters: the walk test joins the tokens and uses `contains`, so a longer
- * token would make its 2-character substrings walkable (`shared/rules/core/walk.ts`).
+ * A tile code: 1 to 8 printable ASCII characters, compared ignoring case: letters, digits and
+ * punctuation (Classic has `-A`, `)X`, `(J`), but not a space (map rows are space-separated),
+ * `,` (the editors' list separator) or `*` (the farming seed test's separator). Every rule matches
+ * codes exactly, so a long code such as `2367` never matches `23` (`shared/rules/core/walk.ts`).
+ * Keep in step with `isTileCode` in `shared/content/tiles.ts`.
  */
-export const whitelistTokenSchema = z.strictObject({ code: z.string().length(2) });
+export const TILE_CODE_PATTERN = /^[!-)+\--~]{1,8}$/;
+
+/** A tile code, as the walkable list, art rows and gathering rows name tiles. */
+export const tileCodeSchema = z
+  .string()
+  .regex(
+    TILE_CODE_PATTERN,
+    `a tile code: 1 to ${TILE_CODE_MAX} letters, digits or punctuation other than , and *`,
+  );
+
+/** A walkable tile, matched exactly (case ignored). */
+export const whitelistTokenSchema = z.strictObject({ code: tileCodeSchema });
 
 /**
  * Tile meanings tested by code:

@@ -4,6 +4,8 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
+import { classicData } from "@secondstaronline/data/classic";
+
 import { tileHas } from "../../src/rules/core/tiles.ts";
 import {
   airshipWalkGrid,
@@ -56,6 +58,47 @@ describe("on-foot walkable whitelist", () => {
     expect(isWhitelisted("g1")).toBe(true);
     expect(isWhitelisted("")).toBe(true);
     expect(isWhitelisted("Sk11")).toBe(false); // swapped skull names never match
+  });
+
+  test("codes match exactly: a long code never walks because a 2-character one does", () => {
+    const list = "23\r67\r2367\rG1\r";
+    expect(isWhitelisted("2367", list)).toBe(true);
+    expect(isWhitelisted("23", list)).toBe(true);
+    // Substrings and superstrings of listed codes are not on the list.
+    expect(isWhitelisted("236", list)).toBe(false);
+    expect(isWhitelisted("367", list)).toBe(false);
+    expect(isWhitelisted("2", list)).toBe(false);
+    expect(isWhitelisted("G1X", list)).toBe(false);
+    // Across a line break of the list is no code either.
+    expect(isWhitelisted("3\r6", list)).toBe(false);
+    expect(isWhitelisted("", list)).toBe(true);
+    const longOnly = "1517\r";
+    expect(isWhitelisted("15", longOnly)).toBe(false);
+    expect(isWhitelisted("17", longOnly)).toBe(false);
+    expect(isWhitelisted("1517", longOnly)).toBe(true);
+  });
+
+  test("a map of 3- and 4-character codes walks by its walkable list", () => {
+    const row = (codes: string[]) => codes.join(" ");
+    const l1 = Array.from({ length: 12 }, () =>
+      row(Array.from({ length: 17 }, (_, i) => (i === 0 ? "272" : "2367"))),
+    );
+    const l2 = Array.from({ length: 12 }, () =>
+      row(Array.from({ length: 17 }, (_, i) => (i === 16 ? "1517" : "15"))),
+    );
+    const grid = footWalkGrid(l1, l2, "2367\r15\r");
+    expect(grid[0]?.[0]).toBe(false); // 272 is not listed
+    expect(grid[0]?.[1]).toBe(true); // 2367 over 15
+    expect(grid[0]?.[16]).toBe(false); // 1517 is not 15
+  });
+
+  test("Classic's walkable codes are all 2 characters, so exact matching is 1.6's `contains`", () => {
+    const list = `${classicData.tiles.walkable.map((t) => t.code).join("\r")}\r`;
+    const contains = (code: string) => list.toLowerCase().includes(code.toLowerCase());
+    for (const t of classicData.tiles.catalogue) {
+      expect(isWhitelisted(t.code), t.code).toBe(contains(t.code));
+      expect(isWhitelisted(t.code.toLowerCase()), t.code).toBe(contains(t.code));
+    }
   });
 
   test(`reproduces the recorded foot grids for all ${maps.length} original maps`, () => {

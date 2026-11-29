@@ -27,6 +27,7 @@ import {
   fishingSpot,
   fishingTrains,
   harvestNode,
+  harvestNodes,
   harvestUsesUp,
   hitCounter,
   hitsPerSuccess,
@@ -710,5 +711,37 @@ describe("RuneScape-style harvesting", () => {
     expect(classicData.gather.gathering.fishing?.catches.every((c) => c.tools === undefined)).toBe(
       true,
     );
+  });
+});
+
+describe("long tile codes", () => {
+  test("nodes, their ground, fishing water, seeds and produce match long codes exactly", () => {
+    const d = structuredClone(classicData) as ContentData;
+    const node = d.gather.harvest[0];
+    if (!node || !d.gather.gathering?.fishing || !d.gather.gathering.farming) {
+      throw new Error("Classic has a node, fishing and farming");
+    }
+    d.gather.harvest = [{ ...node, tile: "2367", under: ["1517"] }];
+    d.gather.gathering.fishing.waterTiles = ["4401"];
+    d.gather.gathering.farming.seedTest = "*7712*";
+    installContent(buildContentStore(d));
+    try {
+      expect(harvestNodes("2367")).toHaveLength(1);
+      expect(harvestNodes("23")).toHaveLength(0);
+      expect(harvestNodes("236")).toHaveLength(0);
+      const row = (code: string) => Array(17).fill(code).join(" ");
+      const ground = (code: string) => Array.from({ length: 12 }, () => row(code));
+      const n = harvestNodes("2367")[0] as (typeof d.gather.harvest)[number];
+      expect(underOk(n, ground("1517"), 3, 3)).toBe(true);
+      expect(underOk(n, ground("15"), 3, 3)).toBe(false);
+      expect(underOk(n, ground("517"), 3, 3)).toBe(false);
+      expect(isFishingWater("4401")).toBe(true);
+      expect(isFishingWater("44")).toBe(false);
+      expect(canPlant("7712")).toBe(true);
+      expect(canPlant("77")).toBe(false);
+      expect(canPlant("712")).toBe(false);
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
   });
 });

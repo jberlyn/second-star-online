@@ -12,6 +12,8 @@
  */
 import { z } from "zod";
 
+import { tileCodeSchema } from "./tiles.ts";
+
 /** A file in the server's store: the SHA-256 of its bytes, in lower-case hex. */
 export const artFileSchema = z.string().regex(/^[0-9a-f]{64}$/, "a file's SHA-256 (64 hex digits)");
 
@@ -119,8 +121,8 @@ export const artFxSchema = z.strictObject({
 
 /** A map tile (`tiles` atlas), pasted at its cell's top-left. */
 export const artTileSchema = z.strictObject({
-  /** The tile code (2 characters). */
-  code: z.string().length(2),
+  /** The tile code (`tileCodeSchema`). */
+  code: tileCodeSchema,
   file: artFileSchema,
   transparency: artTransparencySchema.optional(),
 });

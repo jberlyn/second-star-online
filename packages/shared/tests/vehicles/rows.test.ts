@@ -71,6 +71,14 @@ describe("tile sets", () => {
     expect(tileSetHas({ codes: ["S3"] }, "G1", "G3")).toBe(false);
   });
 
+  test("a long code matches exactly, never by a 2-character part of it", () => {
+    expect(tileSetHas({ codes: ["2367"] }, "2367", "G3")).toBe(true);
+    expect(tileSetHas({ codes: ["2367"] }, "G1", "2367")).toBe(true);
+    expect(tileSetHas({ codes: ["2367"] }, "23", "67")).toBe(false);
+    expect(tileSetHas({ codes: ["2367"] }, "236", "G3")).toBe(false);
+    expect(tileSetHas({ codes: ["23"] }, "2367", "G3")).toBe(false);
+  });
+
   test("a row crosses `over` less `except`; `any` is every tile", () => {
     expect(vehicleCrosses(SKIFF, "8R", "G3")).toBe(true);
     expect(vehicleCrosses(SKIFF, "8R", "S3")).toBe(false);

@@ -2,11 +2,12 @@
  * Map tiles (issue #29, stage 6): which codes are taken, what content names each tile, how a
  * tileset sheet is cut, how bulk files match tiles, and the draft rows a tile change writes.
  *
- * A tile is a 32×32 picture pasted at its cell's top-left, named by a code. The walk test reads
- * codes ignoring case (`lingoContains` over the walkable list), so codes are compared that way
- * everywhere here. New tiles get their code from the server: two characters, uppercase letters
- * and digits, never one a pack, the draft, the content or any map already uses, so a tile left on
- * a map after its row went never comes back as something else. Everything here is pure.
+ * A tile is a 32×32 picture pasted at its cell's top-left, named by a code of 1 to 8 characters
+ * (letters, digits and punctuation other than `,` and `*`). Every rule matches codes exactly, ignoring case, so codes are compared that way
+ * everywhere here. New tiles get their code from the server: uppercase letters and digits, two
+ * characters while any are free and then three, four and so on, never one a pack, the draft, the
+ * content or any map already uses, so a tile left on a map after its row went never comes back as
+ * something else. Everything here is pure.
  */
 import type { ArtTile } from "@secondstaronline/data";
 
@@ -24,8 +25,12 @@ export const TILE_SIZE = 32;
 export const TILE_SHEET_MAX = 2048;
 /** The characters a new tile's code is made of. */
 export const TILE_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+/** The longest tile code (the data schema's `TILE_CODE_MAX`). */
+export const TILE_CODE_MAX = 8;
+/** The shortest code a new tile is given. */
+export const NEW_TILE_CODE_MIN = 2;
 /** What a new tile is told when every code is taken. */
-export const NO_TILE_CODES = `No tile codes left (new tiles use two of ${TILE_CODE_CHARS.length} letters and digits).`;
+export const NO_TILE_CODES = `No tile codes left (new tiles use ${NEW_TILE_CODE_MIN} to ${TILE_CODE_MAX} of ${TILE_CODE_CHARS.length} letters and digits).`;
 /** The flags a tile may carry (the tiles schema's `tileFlagSchema`). */
 export const TILE_FLAGS = ["sea", "airshipBlock", "dock", "arena", "grave"] as const;
 export type TileFlagName = (typeof TILE_FLAGS)[number];
@@ -173,12 +178,39 @@ export function mapCodes(layers: readonly (readonly string[])[]): Set<string> {
   return out;
 }
 
-/** The first `n` free codes (none of `taken`, lower case), or null when there are not enough. */
-export function nextTileCodes(taken: ReadonlySet<string>, n: number): string[] | null {
+/** Every code of `length` characters, in order (`AA`, `AB`, … `99`). */
+function* codesOfLength(length: number): Generator<string> {
+  const digits = new Array<number>(length).fill(0);
+  const base = TILE_CODE_CHARS.length;
+  while (true) {
+    yield digits.map((d) => TILE_CODE_CHARS[d]).join("");
+    let i = length - 1;
+    while (i >= 0 && digits[i] === base - 1) {
+      digits[i] = 0;
+      i--;
+    }
+    if (i < 0) {
+      return;
+    }
+    digits[i] = (digits[i] ?? 0) + 1;
+  }
+}
+
+/**
+ * The first `n` free codes (none of `taken`, lower case): every free 2-character code first, then
+ * 3-character ones, and so on up to `maxLength`. Null when there are not enough.
+ */
+export function nextTileCodes(
+  taken: ReadonlySet<string>,
+  n: number,
+  maxLength: number = TILE_CODE_MAX,
+): string[] | null {
+  if (n === 0) {
+    return [];
+  }
   const out: string[] = [];
-  for (const a of TILE_CODE_CHARS) {
-    for (const b of TILE_CODE_CHARS) {
-      const code = a + b;
+  for (let length = NEW_TILE_CODE_MIN; length <= maxLength; length++) {
+    for (const code of codesOfLength(length)) {
       if (!taken.has(low(code))) {
         out.push(code);
         if (out.length === n) {
@@ -187,7 +219,7 @@ export function nextTileCodes(taken: ReadonlySet<string>, n: number): string[] |
       }
     }
   }
-  return n === 0 ? [] : null;
+  return null;
 }
 
 // ---- sheets -----------------------------------------------------------------------------------
@@ -334,10 +366,14 @@ export function tileFingerprint(
 }
 
 /**
- * Whether a code can be walkable or have an uploaded picture: both name tiles by 2 characters.
- * Classic's catalogue also lists engine fixtures by longer names (`CHURCH`, `BTileX`).
+ * Whether a code can be walkable or have an uploaded picture: 1 to 8 printable ASCII characters
+ * other than a space, `,` and `*` (the data schema's `TILE_CODE_PATTERN`). A catalogue row named
+ * otherwise can only be named and flagged.
  */
-export const isTileCode = (code: string) => code.length === 2;
+export const isTileCode = (code: string) => /^[!-)+\--~]{1,8}$/.test(code);
+
+/** What a code `isTileCode` refuses is told. */
+export const TILE_CODE_RULE = `1 to ${TILE_CODE_MAX} letters, digits or punctuation other than , and *`;
 
 /**
  * The most a tile change's frame may weigh (UTF-8 bytes of its JSON), under the editor frame
@@ -487,7 +523,7 @@ export function planTile(change: TileChange, input: TilePlanInput): TilePlan {
     };
   }
 
-  const fixture = `${code} is not a 2-character tile code (the catalogue lists it for an engine fixture), so it cannot`;
+  const fixture = `${code} is not a tile code (${TILE_CODE_RULE}), so it cannot`;
   if ((change.op === "set" || change.op === "remove") && !isTileCode(code)) {
     return { ok: false, error: `${fixture} have a picture of its own.` };
   }

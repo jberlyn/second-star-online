@@ -9,6 +9,8 @@ import {
   blankMap,
   boxFaction,
   boxTicked,
+  buildContentStore,
+  type ContentData,
   clickFaction,
   clickLayer,
   EDITOR_ITEMS,
@@ -16,12 +18,14 @@ import {
   EDITOR_NPCS,
   EMPTY_EXIT_FIELDS,
   editorMapError,
+  editorMapSchema,
   exitFieldsAfterLoad,
   exitFromFields,
   factionBoxes,
   factionFlag,
   groundDrawOffset,
   groundLayer,
+  installContent,
   paint,
   palettePage,
   palettePageOf,
@@ -209,6 +213,28 @@ describe("LOAD and SAVE", () => {
     const exit = blankMap(1, 1);
     exit.exit1 = { mx: 1, my: 2, x: 18, y: 1 };
     expect(editorMapError(exit, ok)).not.toBeNull();
+  });
+  test("a save of 8-character codes passes the frame schema and the palette check", () => {
+    const d = structuredClone(classicData) as ContentData;
+    d.tiles.catalogue.push({ code: "ABCD1234" }, { code: "1517" });
+    installContent(buildContentStore(d));
+    try {
+      const m = blankMap(1, 1);
+      m.layers[1] = rows("ABCD1234");
+      m.layers[0] = rows("1517");
+      expect(editorMapSchema.safeParse(m).success).toBe(true);
+      expect(editorMapError(m, () => true)).toBeNull();
+      // A code the palette does not have is refused, however long.
+      const off = blankMap(1, 1);
+      off.layers[1] = rows("ABCD1235");
+      expect(editorMapError(off, () => true)).not.toBeNull();
+      // A row longer than 17 codes of 8 characters is no row.
+      const long = blankMap(1, 1);
+      long.layers[1] = rows("ABCD12345");
+      expect(editorMapSchema.safeParse(long).success).toBe(false);
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
   });
   test("the lists contain 36 monsters, 56 NPCs and 51 item choices", () => {
     expect(EDITOR_MONSTERS.length).toBe(36);

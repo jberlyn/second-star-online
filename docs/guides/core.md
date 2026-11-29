@@ -2,7 +2,7 @@
 
 ## What happens in play
 
-A tile with an empty code can be treated as walkable because the original substring whitelist accepts the empty word. Other systems reuse these small rules.
+A tile code is on the walkable list only when the list has that whole code, ignoring case, so codes may be longer than 2 characters. A tile with an empty code counts as walkable, as the original substring whitelist accepted the empty word. Other systems reuse these small rules.
 
 ## Where it lives
 
@@ -52,6 +52,6 @@ An engine fixture (`fixtures.ts`) is a ground item whose name the engine builds 
 
 ## Differences from 1.6
 
-Two behaviours of the shared helpers matter to content authors: an empty tile code matches the walk whitelist, and the last matching recipe can win when more than one pattern matches.
+Two behaviours of the shared helpers matter to content authors: an empty tile code matches the walk whitelist, and the last matching recipe can win when more than one pattern matches. The walk whitelist matches whole codes where 1.6 used `contains`. With 1.6's 2-character codes the two tests agree on every code its maps use. They would differ only on a 1-character code, which neither 1.6 nor Classic has, so Classic plays the same.
 
 See the [core bugs fixed](../differences-from-fso.md#core), [server-side core changes](../differences-from-fso.md#server-side-core) and [movement bugs fixed](../differences-from-fso.md#movement).

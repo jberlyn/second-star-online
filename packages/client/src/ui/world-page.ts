@@ -1305,13 +1305,16 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
   const drawPalette = () => {
     const words = paletteSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
     // Only what a save takes: the palette pages' codes (`editorMapError` checks the same set).
-    const all = content().tiles.catalogue.filter((t) => {
+    const found = content().tiles.catalogue.filter((t) => {
       if (!isPaletteCode(t.code)) {
         return false;
       }
       const text = `${t.code} ${t.name ?? ""}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
+    // A word that is a whole code puts that tile first: `15` finds 15 before 150 and 1517.
+    const exact = (t: { code: string }) => words.includes(t.code.toLowerCase());
+    const all = [...found.filter(exact), ...found.filter((t) => !exact(t))];
     const MAX = 240;
     paletteNote.textContent =
       all.length > MAX

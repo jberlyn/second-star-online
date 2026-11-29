@@ -7,7 +7,10 @@ export const tilesWords: WordBook = {
     help: "Every other tile blocks walkers.",
     noun: "tile",
   },
-  "walkable.[].code": { label: "Tile code", help: "The tile's two-letter code." },
+  "walkable.[].code": {
+    label: "Tile code",
+    help: "The tile's code: 1 to 8 letters, digits or punctuation.",
+  },
   catalogue: { label: "Tiles", noun: "tile" },
   "catalogue.[].code": { label: "Tile code", help: "The code the maps use for this tile." },
   "catalogue.[].name": {

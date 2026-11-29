@@ -6,11 +6,15 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { classicData } from "@secondstaronline/data/classic";
 import {
   blankMap,
+  buildContentStore,
+  type ContentData,
   type ContentMapsView,
   content,
   type EditorMap,
+  installContent,
   isPaletteCode,
 } from "@secondstaronline/shared";
 
@@ -146,6 +150,65 @@ describe("the World page", () => {
       .filter((x) => x === code);
     expect(codes).toHaveLength(8);
     expect(rows[9]?.split(" ")[9]).toBe(code);
+  });
+
+  test("long tile codes: found exactly, painted, picked and named on hover, walked exactly", () => {
+    const d = structuredClone(classicData) as ContentData;
+    for (const code of ["150", "1517", "15", "2367"]) {
+      d.tiles.catalogue.push({ code });
+    }
+    d.tiles.walkable.push({ code: "15" }, { code: "2367" });
+    installContent(buildContentStore(d));
+    try {
+      const t = page();
+      t.open(blankMap(1000, 992));
+      const search = t.q<HTMLInputElement>('[data-action="world-palette-search"]');
+      search.value = "15";
+      search.dispatchEvent(new Event("input"));
+      const shown = () => t.qa("button[data-tile]").map((b) => b.dataset.tile);
+      // The whole code first, then the codes that only contain it.
+      expect(shown().slice(0, 3)).toEqual(["15", "150", "1517"]);
+      t.q<HTMLButtonElement>('[data-tile="1517"]').click();
+      expect(t.q(".world-current-tile").textContent).toContain("Painting with 1517");
+      expect(t.q(".world-current-tile").textContent).toContain("can't walk onto");
+      const layer = t.q<HTMLSelectElement>("#world-layer");
+      layer.value = "1";
+      layer.dispatchEvent(new Event("change"));
+      t.press(3, 4);
+      search.value = "2367";
+      search.dispatchEvent(new Event("input"));
+      expect(shown()).toEqual(["2367"]);
+      t.q<HTMLButtonElement>('[data-tile="2367"]').click();
+      expect(t.q(".world-current-tile").textContent).not.toContain("can't walk onto");
+      t.press(5, 4);
+      // The eyedropper takes the long code back.
+      const tool = t.q<HTMLSelectElement>("#world-tool");
+      tool.value = "pick";
+      tool.dispatchEvent(new Event("change"));
+      t.press(3, 4);
+      expect(t.q(".world-current-tile").textContent).toContain("Painting with 1517");
+      // Hovering names the long code and its walkability: 1517 is not 15.
+      const c = t.q<HTMLCanvasElement>(".world-canvas");
+      const at = (x: number, y: number) => ({
+        clientX: (x - 1) * 32 + 5,
+        clientY: (y - 1) * 32 + 5,
+      });
+      c.dispatchEvent(new MouseEvent("pointermove", at(3, 4)));
+      const hover = () =>
+        t
+          .qa("p[aria-live]")
+          .map((p) => p.textContent ?? "")
+          .join(" ");
+      expect(hover()).toContain("1517");
+      expect(hover()).toContain("players can't walk here");
+      c.dispatchEvent(new MouseEvent("pointermove", at(5, 4)));
+      expect(hover()).toContain("2367");
+      t.q<HTMLButtonElement>('[data-action="world-save"]').click();
+      const row = t.saves.at(-1)?.map.layers[1][3]?.split(" ") ?? [];
+      expect([row[2], row[4]]).toEqual(["1517", "2367"]);
+    } finally {
+      installContent(buildContentStore(classicData as ContentData));
+    }
   });
 
   test("the list is asked for on showing only; opening a map does not scan the world", () => {

@@ -1,6 +1,8 @@
 /** The World Editor, the NPC editor, the Control Panel and its Server Settings page. */
 import { z } from "zod";
 
+import { MAP_WIDTH } from "../constants.ts";
+import { TILE_CODE_MAX } from "../content/tiles.ts";
 import {
   ACTIVITY_PAGE_MAX,
   ACTIVITY_QUERY_MAX,
@@ -30,7 +32,10 @@ import { tileX, tileY } from "./fields.ts";
 /** Grid positions: 1.6 maps were named by any integer pair (`x0y-1` exists). */
 const gridPos = z.number().int().min(-1_000_000).max(1_000_000);
 
-const layerRows = z.array(z.string().max(80)).length(12);
+/** A map row: 17 tile codes of up to 8 characters, space-separated. */
+export const MAP_ROW_MAX = MAP_WIDTH * TILE_CODE_MAX + MAP_WIDTH - 1;
+
+const layerRows = z.array(z.string().max(MAP_ROW_MAX)).length(12);
 
 const flag = z.string().max(1);
 

@@ -642,14 +642,26 @@ describe("review fixes, second review (stage 6)", () => {
     expect(s.el.textContent).toContain("tiles/walkable: too short");
   });
 
-  test("an engine fixture's long code cannot be made walkable or painted", () => {
-    const { s } = mk({}, view({ catalogue: [...view().catalogue, { code: "CHURCH" }] }));
-    s.open("CHURCH");
+  test("a catalogue name that is not a tile code cannot be made walkable or painted", () => {
+    const { s } = mk({}, view({ catalogue: [...view().catalogue, { code: "Old Bell" }] }));
+    s.open("Old Bell");
     expect(
       s.el.querySelector<HTMLInputElement>('[data-action="tile-art-walkable"]')?.disabled,
     ).toBe(true);
     expect(s.el.querySelector<HTMLInputElement>('[data-action="tile-art-file"]')?.disabled).toBe(
       true,
+    );
+    expect(s.el.textContent).toContain("is not a tile code");
+  });
+
+  test("a long tile code can be made walkable and painted", () => {
+    const { s } = mk({}, view({ catalogue: [...view().catalogue, { code: "2367" }] }));
+    s.open("2367");
+    expect(
+      s.el.querySelector<HTMLInputElement>('[data-action="tile-art-walkable"]')?.disabled,
+    ).toBe(false);
+    expect(s.el.querySelector<HTMLInputElement>('[data-action="tile-art-file"]')?.disabled).toBe(
+      false,
     );
   });
 

@@ -4,7 +4,12 @@
  *
  * Ported from `RenderMap`:
  * - The walkable list is the blocked-list field, a CR-separated list of the codes that may be
- *   walked on.
+ *   walked on. 1.6 tested it with `contains`; here a code must be on the list exactly (case
+ *   ignored), so tile codes may be longer than 2 characters without a long code's substrings
+ *   counting (`2367` never walks because `23` does). With every walkable code 2 characters, as
+ *   in 1.6 and Classic, the two tests agree on every 2-character code and on every longer one
+ *   (`contains` never found a code of 3 or more characters, which would span a CR). They differ
+ *   only on a 1-character code, which no Classic map or catalogue has.
  * - Layer 1, on foot (no vehicle): blocked unless the walkable list contains the tile.
  *   Water W1 N1 D2 I2 V2 only skips the red debug overlay; it still blocks.
  * - Layer 2, on foot (no boat or airship flag): the same test. The do-not-block list
@@ -18,7 +23,7 @@
 
 import { MAP_HEIGHT, MAP_WIDTH } from "../../constants.ts";
 import { onContent } from "../../content/store.ts";
-import { lingoContains, lingoWord } from "./lingo.ts";
+import { lingoWord } from "./lingo.ts";
 import { tileCodes, tileHas } from "./tiles.ts";
 
 /**
@@ -30,12 +35,29 @@ onContent((c) => {
   WALK_WHITELIST = `${c.tiles.walkable.map((t) => t.code).join("\r")}\r`;
 });
 
+let lastList: string | undefined;
+let lastCodes = new Set<string>();
+
+/** The walkable list's codes, lower case (the last list's set is kept). */
+function walkableCodes(whitelist: string): ReadonlySet<string> {
+  if (whitelist !== lastList) {
+    lastList = whitelist;
+    lastCodes = new Set(
+      whitelist
+        .split("\r")
+        .filter((c) => c !== "")
+        .map((c) => c.toLowerCase()),
+    );
+  }
+  return lastCodes;
+}
+
 /**
- * Whether the walkable list contains the tile: a missing word (EMPTY) is contained, so it is
- * walkable.
+ * Whether the walkable list has the tile, exactly and ignoring case. A missing word (EMPTY) is
+ * walkable, as Lingo's `contains` found EMPTY in every list.
  */
 export function isWhitelisted(code: string, whitelist: string = WALK_WHITELIST): boolean {
-  return lingoContains(whitelist, code);
+  return code === "" || walkableCodes(whitelist).has(code.toLowerCase());
 }
 
 /** On foot, a tile blocks when its layer-1 or layer-2 code is not on the whitelist. */

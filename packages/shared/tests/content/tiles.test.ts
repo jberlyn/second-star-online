@@ -9,6 +9,7 @@ import {
   contentTileSchema,
   cutTileCell,
   EDITOR_MESSAGE_BYTES,
+  isTileCode,
   mapCodes,
   matchTile,
   nextTileCodes,
@@ -55,7 +56,32 @@ describe("codes", () => {
         all.add(a + b);
       }
     }
-    expect(nextTileCodes(all, 1)).toBeNull();
+    // Every 2-character code taken: new tiles get 3-character codes instead of failing.
+    expect(nextTileCodes(all, 3)).toEqual(["AAA", "AAB", "AAC"]);
+    expect(nextTileCodes(new Set([...all, "aaa"]), 1)).toEqual(["AAB"]);
+    // Only when every code up to the longest is taken is there none.
+    expect(nextTileCodes(all, 1, 2)).toBeNull();
+  });
+
+  test("a batch runs from the last free 2-character codes on into 3-character ones", () => {
+    const all = new Set<string>();
+    for (const a of "abcdefghijklmnopqrstuvwxyz0123456789") {
+      for (const b of "abcdefghijklmnopqrstuvwxyz0123456789") {
+        all.add(a + b);
+      }
+    }
+    all.delete("98");
+    all.delete("99");
+    expect(nextTileCodes(all, 4)).toEqual(["98", "99", "AAA", "AAB"]);
+  });
+
+  test("a long tile code is a tile code; spaces, commas, stars and 9 characters are not", () => {
+    for (const ok of ["7", "G1", "-A", ")X", "(J", "272", "2367", "CHURCH", "Abcd1234"]) {
+      expect(isTileCode(ok), ok).toBe(true);
+    }
+    for (const bad of ["", "a b", "A,1", "*SL", "123456789", "é1", "A\tB"]) {
+      expect(isTileCode(bad), bad).toBe(false);
+    }
   });
 
   test("a map's codes, lower case", () => {
