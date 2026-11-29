@@ -93,7 +93,7 @@ describe("log in and walk the seed map", () => {
     b.send(fighter("alice"));
     expect(await b.waitFor((m) => m.t === "created" || m.t === "denied")).toEqual({
       t: "created",
-      text: TEXT.created,
+      text: "Character has been successfully created. You can now play First Star Online!",
     });
     b.clear();
     b.send(fighter("bob"));

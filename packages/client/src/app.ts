@@ -13,6 +13,7 @@ import {
   type ContentStore,
   classWindowOn,
   type Dir,
+  gameName,
   groundTipName,
   hasContent,
   hidesName,
@@ -271,6 +272,8 @@ export function runApp(
   conn: Connection,
   reconnect: (stopped: () => boolean) => Promise<Connection | null> = connectRetrying,
 ): App {
+  // The tab names the world's game (`bindings.json` `game.name`); index.html's is the engine's.
+  document.title = gameName();
   const initialLocal = loadLocalPrefsState();
   let prefs: PlayerPreferences = initialLocal.prefs;
   let confirmedPrefs: PlayerPreferences = initialLocal.prefs;
@@ -1673,6 +1676,11 @@ export function runApp(
     // A new store is live: walkability follows the tile tables. The server sends the inventory
     // and the ground items again after it.
     installed: () => {
+      // A publish can rename the game: the tab follows, and the title screen is drawn again.
+      document.title = gameName();
+      if (atTitle) {
+        toTitle();
+      }
       if (model.map) {
         model.walk = mapWalkGrid(model.map.layers[0], model.map.layers[1], model.map.walkOverrides);
         model.walkAir = airshipWalkGrid(model.map.layers[1]);

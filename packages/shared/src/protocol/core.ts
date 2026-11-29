@@ -359,7 +359,6 @@ export type DeltaEvent =
 /** Original alert texts. */
 export const TEXT = {
   nameTaken: "That character name is already taken. Please choose a unique name.",
-  created: "Character has been successfully created. You can now play First Star Online!",
   badPassword: "The password entered is invalid!",
   noSuchName:
     "That character name does not exist on this server. You must create the character to play.",

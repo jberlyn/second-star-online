@@ -10,6 +10,8 @@
 import {
   CREATION_POINTS,
   fixedCreation,
+  gameCredits,
+  gameName,
   headsOf,
   nextHead,
   prevHead,
@@ -61,11 +63,14 @@ function label(cls: string, text: string): HTMLDivElement {
   return d;
 }
 
-/** The title footer that stands where the original's unFun Games credits (Internal #250) were. */
+/**
+ * The title footer that stands where the original's unFun Games credits (Internal #250) were: the
+ * world's credit lines (`bindings.json` `game.credits`; Classic's credit 1.6), none when it gives none.
+ */
 function credits(): HTMLElement {
   const d = document.createElement("div");
   d.className = "title-credits";
-  for (const text of ["A remake of First Star Online 1.6", "originally by unFun Games"]) {
+  for (const text of gameCredits()) {
     d.append(label("title-credit", text));
   }
   return d;
@@ -90,8 +95,9 @@ const ui = (a: Assets, m: number) => a.ui("internal", m);
 
 /**
  * The remade title: a full-stage red-curtain backdrop with the Second Star Online logo
- * (`title/title-backdrop.webp`, drawn by `.title-backdrop`), the two working choices as art, and a footer
- * crediting the original. The original's Game Setup, Server Editor and Exit art is not shown.
+ * (`title/title-backdrop.webp`, drawn by `.title-backdrop`, named for screen readers by the game's
+ * name), the two working choices as art, and a footer with the world's credit lines (Classic's
+ * credit the original). The original's Game Setup, Server Editor and Exit art is not shown.
  */
 export function titleScreen(
   _a: Assets,
@@ -100,7 +106,7 @@ export function titleScreen(
   const backdrop = document.createElement("div");
   backdrop.className = "title-backdrop";
   backdrop.setAttribute("role", "img");
-  backdrop.setAttribute("aria-label", "Second Star Online");
+  backdrop.setAttribute("aria-label", gameName());
   const items: StageItem[] = [
     { el: backdrop, x: 0, y: 0, w: 800, h: 600, z: 1 },
     {

@@ -311,7 +311,7 @@ describe("the playthrough", () => {
       maker.send(make(name, cls));
       expect(await maker.waitFor((m) => m.t === "created")).toEqual({
         t: "created",
-        text: TEXT.created,
+        text: "Character has been successfully created. You can now play First Star Online!",
       });
       maker.clear();
     }

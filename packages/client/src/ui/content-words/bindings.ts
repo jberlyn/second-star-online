@@ -5,6 +5,25 @@ import type { WordBook } from "../content-words.ts";
 const skill = (label: string, help: string) => ({ label, help, names: "skill" });
 
 export const bindingsWords: WordBook = {
+  game: {
+    label: "The game's name",
+    help: "What players see the game called. Left out, it is Second Star Online with no credit lines.",
+  },
+  "game.name": {
+    label: "Name",
+    help: "The browser tab's title and the title picture's name, and the name the created message gives.",
+  },
+  "game.credits": {
+    label: "Credit lines",
+    help: "The lines under the title screen's buttons, top to bottom, up to 3. None: no lines.",
+    noun: "line",
+  },
+  "game.credits.[]": { label: "Line" },
+  "game.created": {
+    label: "Created message",
+    help: 'Shown when a character is made. Empty: "Character has been successfully created. You can now play" and the name.',
+  },
+
   currency: {
     label: "Money",
     help: "The item players carry in their purse and pay with.",

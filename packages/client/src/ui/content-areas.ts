@@ -456,6 +456,19 @@ export const COMMUNITY_TABS: AreaTab[] = [
 export const GAME_RULE_TABS: AreaTab[] = [
   {
     kind: "settings",
+    label: "The game's name",
+    help: "What the game is called on the title screen, in the browser tab and when a character is made.",
+    parts: [
+      p(
+        "bindings",
+        "game",
+        "The game's name",
+        "The name players see, the title screen's credit lines and the created message.",
+      ),
+    ],
+  },
+  {
+    kind: "settings",
     label: "Currency and bodies",
     help: "The item that is money, the cannon's ammunition and the bodies spells put on players.",
     parts: [

@@ -1,4 +1,12 @@
 {
+  "game": {
+    "name": "Second Star Online",
+    "credits": [
+      "A remake of First Star Online 1.6",
+      "originally by unFun Games"
+    ],
+    "created": "Character has been successfully created. You can now play First Star Online!"
+  },
   "currency": {
     "item": "Gold"
   },

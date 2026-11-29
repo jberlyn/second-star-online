@@ -83,7 +83,26 @@ export const bodyBindingsSchema = z.strictObject({
   smoke: body.optional(),
 });
 
+/** The most lines the title screen's credit footer shows. */
+export const GAME_CREDIT_LINES_MAX = 3;
+
+/**
+ * The game's own name and the words players see about it, left out for the engine's (a world
+ * named Second Star Online, with no credit lines):
+ * - `name`: the browser tab's title, the title picture's spoken name, and the `{name}` in the
+ *   created message;
+ * - `credits`: the title screen's footer lines, top to bottom (Classic credits 1.6);
+ * - `created`: the message after a character is made. Left out, "Character has been successfully
+ *   created. You can now play {name}!".
+ */
+export const gameBindingSchema = z.strictObject({
+  name: z.string().min(1).max(60),
+  credits: z.array(z.string().max(80)).max(GAME_CREDIT_LINES_MAX).optional(),
+  created: z.string().min(1).max(200).optional(),
+});
+
 export const bindingsDataSchema = z.strictObject({
+  game: gameBindingSchema.optional(),
   currency: currencyBindingSchema,
   start: startBindingSchema,
   cannon: cannonBindingSchema,
@@ -93,3 +112,4 @@ export const bindingsDataSchema = z.strictObject({
 
 export type SkillBinding = keyof z.infer<typeof skillBindingsSchema>;
 export type BindingsData = z.infer<typeof bindingsDataSchema>;
+export type GameBinding = z.infer<typeof gameBindingSchema>;

@@ -20,6 +20,7 @@ import {
   ASSETS_HASH_HEADER,
   CLOSE,
   type ClientMsg,
+  createdText,
   EDITOR_MESSAGE_BYTES,
   hasAuthoredQuests,
   inGameSchema,
@@ -634,7 +635,7 @@ export function startGateway(options: GatewayOptions): Gateway {
         }
         return sendWs(
           ws,
-          r.ok ? { t: "created", text: TEXT.created } : { t: "denied", text: r.text },
+          r.ok ? { t: "created", text: createdText() } : { t: "denied", text: r.text },
         );
       }
       case "resume": {

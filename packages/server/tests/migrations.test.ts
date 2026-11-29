@@ -1211,7 +1211,7 @@ describe("migrations (real SQL on in-memory SQLite)", () => {
             .get(id) as { b: string }
         ).b,
       );
-    const { skills: _skills, ...classic } = classicData.bindings;
+    const { skills: _skills, game: _game, ...classic } = classicData.bindings;
     expect(bindings("old")).toEqual({ ...classic, skills: { parry: "Parry" } });
     expect(bindings("own")).toEqual({
       ...classic,

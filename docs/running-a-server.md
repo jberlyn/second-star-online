@@ -500,6 +500,7 @@ Classic's numbers are 1.6's (and SSO's own for hull wear, the cannon and the dea
 
 The page's other tabs are cards (see [How the content pages work](#how-the-content-pages-work)):
 
+- **The game's name:** what players see the game called: the name on the browser tab and of the title picture (for screen readers), the credit lines under the title screen's buttons (up to 3; Classic's credit First Star Online 1.6 and unFun Games) and the message shown when a character is made (empty: "Character has been successfully created. You can now play" and the name). A world that goes without it is called Second Star Online, with no credit lines; **Add it** gives it a name of its own. The title picture itself (the Second Star Online logo) is the same in every world. The login news (Server Settings, [Chat and mail](#chat-and-mail): `Welcome to First Star Online!` by default) and the greeting help topic (Community, **Help topics**) are worded separately, so a renamed world changes those too.
 - **Currency and bodies:** the item players carry as money, what a cannon shot spends, and the bodies Morph, Nature Shift and Smoke Bomb put on a player.
 - **Tiles:** the tiles players can walk on, and the tile rules every map shares (what tiles do unless a tile says otherwise). Each tile's picture, name and flags are on the Pictures & Sounds page's [Tiles](#tiles).
 
