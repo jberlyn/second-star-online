@@ -206,9 +206,14 @@ export function npcReopen(world: World, p: Player, now: number): Outgoing[] {
   const npc = bioNpc(world, p);
   const room = world.rooms.get(p.map.name);
   if (!npc || !room || !p.bio) {
-    const held = p.bio !== null;
+    // Always answered, so the client's held window lets go of the keys, even when the session had
+    // already ended (a turn-in's warp, a map drawn again): unless a shop or the vault is open, which
+    // `npcClosed` would close too.
     closeBio(p);
-    return held ? [{ to: p.id, msg: { t: "npcClosed" } }] : [];
+    if (p.shop || p.vaultOpen) {
+      return [];
+    }
+    return [{ to: p.id, msg: { t: "npcClosed" } }];
   }
   return npcOpened(world, p, [openBio(room, p, p.bio.slot, npc)], now);
 }

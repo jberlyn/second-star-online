@@ -420,24 +420,35 @@ export function runApp(
   // of the NPC's Bio window it was opened from (`bioHeld`: put away, its session still open at the
   // server); closing it, or accepting, asks for that Bio window back, drawn afresh (`npcReopen`).
   let bioHeld = false;
-  /** Accept was pressed: the accepted quest's list (`npcQuests`) closes the Quest window. */
-  let accepting = false;
-  /** The NPC's window is gone (a new map, the NPC changed): nothing comes back. */
-  const dropHeldBio = () => {
-    accepting = false;
-    if (bioHeld) {
-      bioHeld = false;
+  /** Accept was pressed on this quest: its text in hand (`questText`, past the offer) confirms it. */
+  let accepting: string | null = null;
+  /** The accept went through: the NPC's new list (`npcQuests`) closes the Quest window. */
+  let accepted = false;
+  /**
+   * The server ended the NPC's session (a map drawn, even the same one; the NPC changed): the Bio
+   * and Quest windows close and nothing comes back. Nothing is sent: the session is already over,
+   * and an `npcClose` could end one opened since.
+   */
+  const endNpcSession = () => {
+    const had = bioHeld || bio.window.isOpen || questWin.window.isOpen;
+    bioHeld = false;
+    accepting = null;
+    accepted = false;
+    questWin.window.close();
+    bio.dismiss();
+    if (had) {
       model.keyLock = false;
-      send({ t: "npcClose" });
     }
   };
   const questWin = createQuestWindow(assets, windows, {
     accept: (quest) => {
-      accepting = true;
+      accepting = quest;
+      accepted = false;
       send({ t: "questAccept", quest });
     },
     closed: () => {
-      accepting = false;
+      accepting = null;
+      accepted = false;
       if (bioHeld) {
         bioHeld = false;
         send({ t: "npcReopen" });
@@ -1800,13 +1811,12 @@ export function runApp(
         }
         applySnapshot(model, msg);
         closeCasinoOnMapChange(prevMap, msg.map.name, { slots, blackjack, checkers });
-        // A new map (a quest's journey) leaves the NPC behind: its window and its quest close.
-        if (prevMap !== undefined && prevMap !== msg.map.name) {
-          dropHeldBio();
-          questWin.window.close();
-          if (bio.window.isOpen) {
-            bio.window.close();
-          }
+        // A map drawn (a quest's journey, a death's respawn, a warp, even back onto the same map)
+        // leaves the NPC behind: the server ended its session, and its window and quest close.
+        endNpcSession();
+        // A new map closes a player's bio too.
+        if (prevMap !== undefined && prevMap !== msg.map.name && bio.window.isOpen) {
+          bio.window.close();
         }
         // A map change closes an open vault or container (the server closed it too).
         if (model.storageOpen) {
@@ -1907,14 +1917,18 @@ export function runApp(
         if (bio.hold()) {
           bioHeld = true;
         }
+        // A refused accept sends no text: only the accepted quest's, past its offer, counts.
+        accepted = accepting !== null && accepting === msg.quest.id && msg.state !== "offer";
+        accepting = null;
         questWin.show(msg);
         return;
       case "npcQuests":
         bio.setQuests(msg.quests);
         // Accepted: back to the NPC's window, which lists the quest as it now stands.
-        if (accepting && bioHeld) {
+        if (accepted && bioHeld) {
           questWin.window.close();
         }
+        accepted = false;
         return;
       case "journal":
         journal.show(msg);
@@ -2147,9 +2161,7 @@ export function runApp(
       case "npcClosed":
         // An NPC editor save changed this NPC: its windows close, so the edit applies at once.
         shop.close();
-        dropHeldBio();
-        questWin.window.close();
-        bio.window.close();
+        endNpcSession();
         model.keyLock = false;
         model.storageOpen = false;
         return;
@@ -2377,7 +2389,8 @@ export function runApp(
     blackjack.close();
     checkers.reset();
     bioHeld = false;
-    accepting = false;
+    accepting = null;
+    accepted = false;
     bio.window.close();
     questWin.window.close();
     journal.window.close();

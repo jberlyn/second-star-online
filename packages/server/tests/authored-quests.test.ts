@@ -50,6 +50,7 @@ import {
   questTurnIn,
   reconcileQuests,
 } from "../src/systems/quests/quests.ts";
+import { warp } from "../src/systems/world/tick.ts";
 import type { Player, Room, World, WorldMap } from "../src/systems/world/world.ts";
 import { QUEST_CHAIN, SLIME_CULL, STICKY_SAMPLES, withQuestChain } from "./fixtures/quest-chain.ts";
 import { NO_CASINO, player, rngByN, setup, testMap } from "./helpers/sim.ts";
@@ -207,11 +208,32 @@ describe("the Quest window closing back to the Bio window", () => {
     ]);
   });
 
-  test("no Bio window open: nothing happens, and none opens", () => {
+  test("no Bio window open: none opens, and the answer is npcClosed so a held window lets go", () => {
     const s = scene();
-    expect(npcReopen(s.world, s.ann, T0)).toEqual([]);
+    expect(npcReopen(s.world, s.ann, T0).map((o) => o.msg.t)).toEqual(["npcClosed"]);
     expect(s.ann.bio).toBeNull();
     expect(s.ann.keyLock).toBe(false);
+  });
+
+  test("a shop open instead: no npcClosed, which would close the shop too", () => {
+    const s = scene();
+    s.ann.shop = { npc: "Jim", mode: "buy" };
+    expect(npcReopen(s.world, s.ann, T0)).toEqual([]);
+  });
+
+  test("a return to the same map (a death's respawn, a warp) ends the NPC's session", () => {
+    const s = scene();
+    s.open(s.ann, 1);
+    questOpen(s.world, s.ann, "slime-cull", T0);
+    expect(s.ann.bio).toEqual({ slot: 1, npc: "Jim" });
+    warp(s.world, s.ann, s.map, 5, 5, NO_CASINO, "respawn");
+    s.ann.loading = 0;
+    expect(s.ann.bio).toBeNull();
+    // Closing the Quest window brings nothing back, and accepting is refused.
+    expect(npcReopen(s.world, s.ann, T0).map((o) => o.msg.t)).toEqual(["npcClosed"]);
+    expect(chat(questAccept(s.world, s.ann, "slime-cull", s.deps()))).toEqual([
+      "That quest is not offered to you here.",
+    ]);
   });
 });
 

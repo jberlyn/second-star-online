@@ -1456,6 +1456,9 @@ export function enterRoom(world: World, p: Player): Outgoing[] {
   // closes an open vault, container, message board or mailbox (its window closes on the client
   // too), so a mailbox opened on one map never sends mail from another.
   p.keyLock = false;
+  // An NPC's window session stays behind with its NPC, even on a return to the same map (a death's
+  // respawn, a warp): nothing opened before the map was drawn is talked to after.
+  p.bio = null;
   p.vaultOpen = false;
   p.container = null;
   p.board = null;

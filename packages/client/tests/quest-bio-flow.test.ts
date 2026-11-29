@@ -171,7 +171,40 @@ describe("from the Bio window to a quest and back", () => {
     c.onMessage({ ...SNAPSHOT, map: { ...SNAPSHOT.map, name: "x1001y992" } });
     expect(shown("quest")).toBe(false);
     expect(shown("bio")).toBe(false);
-    expect(sent).toEqual([{ t: "npcClose" }]);
+    // The server ended the session when it drew the map: nothing is sent back.
+    expect(sent).toEqual([]);
+    app.stop();
+  });
+
+  test("the same map drawn again (a respawn, a warp) closes both too", () => {
+    const { app, c, sent, shown, pick } = start();
+    pick();
+    c.onMessage(SNAPSHOT);
+    expect(shown("quest")).toBe(false);
+    expect(shown("bio")).toBe(false);
+    expect(sent).toEqual([]);
+    app.stop();
+  });
+
+  test("npcClosed while the Quest window shows closes both without answering npcClose", () => {
+    const { app, c, sent, shown, pick } = start();
+    pick();
+    c.onMessage({ t: "npcClosed" });
+    expect(shown("quest")).toBe(false);
+    expect(shown("bio")).toBe(false);
+    expect(sent).toEqual([]);
+    app.stop();
+  });
+
+  test("a refused accept leaves the Quest window up through a later list (a publish)", () => {
+    const { app, c, sent, shown, pick, button } = start();
+    pick();
+    button("quest-accept")?.click();
+    // Refused: only a chat line. Later a publish redraws the NPC's list.
+    c.onMessage({ t: "chat", text: "Your journal is full (1 quests).", color: 0 } as ServerMsg);
+    c.onMessage({ t: "npcQuests", npc: "Jim", quests: [] });
+    expect(shown("quest")).toBe(true);
+    expect(sent).toEqual([{ t: "questAccept", quest: "slime-cull" }]);
     app.stop();
   });
 

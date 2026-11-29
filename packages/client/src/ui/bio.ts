@@ -72,6 +72,11 @@ export interface BioWindow {
    * (and the key lock) carries on. False when no NPC's window was up.
    */
   hold(): boolean;
+  /**
+   * The server ended the NPC's session (a map drawn, the NPC changed): its window closes without
+   * `closed`, which would answer the server with an `npcClose`. A player's bio is left up.
+   */
+  dismiss(): void;
   /** The NPC's quest list after a change (an accept, a turn-in), while its window is up. */
   setQuests(quests: readonly NpcQuestView[]): void;
   showPlayer(v: PlayerBio): void;
@@ -230,6 +235,11 @@ export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions):
       }
       closeByScript();
       return true;
+    },
+    dismiss() {
+      if (mode === "npc" && win.isOpen) {
+        closeByScript();
+      }
     },
     setQuests(quests) {
       if (mode === "npc" && win.isOpen) {
