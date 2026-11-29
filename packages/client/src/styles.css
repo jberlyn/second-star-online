@@ -3230,7 +3230,7 @@ body {
   position: relative;
   width: max-content;
   min-width: 72px;
-  height: 9px;
+  height: 11px;
   margin: 2px auto;
   overflow: visible;
 }
@@ -3240,6 +3240,7 @@ body {
 }
 .hover-tip-hp .bar-value {
   position: relative;
+  top: -1px;
   display: grid;
   place-items: center;
   height: 100%;
