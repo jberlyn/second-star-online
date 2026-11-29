@@ -664,6 +664,7 @@ export function createSettingsPanel(actions: SettingsActions): SettingsPanel {
   intro.textContent = "Changes apply to everyone online as soon as you save this page.";
   const list = document.createElement("div");
   list.className = "settings-list";
+  const scrollPane = () => stage.closest<HTMLElement>(".control-panel-main") ?? list;
   const results = document.createElement("div");
   results.className = "settings-results";
   results.hidden = true;
@@ -842,7 +843,7 @@ export function createSettingsPanel(actions: SettingsActions): SettingsPanel {
       clearSearch();
       if (id !== current) {
         render(id);
-        list.scrollTop = 0;
+        scrollPane().scrollTop = 0;
       }
       if (key) {
         states.find((s) => s.row.key === key)?.focus();
@@ -978,13 +979,13 @@ export function createSettingsPanel(actions: SettingsActions): SettingsPanel {
       );
       // After a save or Revert the rows come again: stay on the page and keep the place.
       const stayOn = pages.some((p) => p.id === current);
-      const top = stayOn ? list.scrollTop : 0;
+      const top = stayOn ? scrollPane().scrollTop : 0;
       closeConfirm();
       render(stayOn && current ? current : (pages[0]?.id ?? ""));
       if (search.value.trim() !== "") {
         showResults();
       }
-      list.scrollTop = top;
+      scrollPane().scrollTop = top;
     },
     result(r) {
       if (r.ok) {

@@ -917,7 +917,7 @@ export function createAreaPage(cfg: AreaConfig, deps: AreaPageDeps): AreaPage {
   for (const t of cfg.tabs) {
     const sec = document.createElement("section");
     // A list beside a form, or another editor page, fills the window (each part scrolls alone).
-    sec.className = `balance-row content-area-tab${t.kind === "settings" ? "" : " content-area-fill"}`;
+    sec.className = "balance-row content-area-tab";
     sec.dataset.tab = t.label;
     const h = document.createElement("h2");
     h.className = "balance-row-title";

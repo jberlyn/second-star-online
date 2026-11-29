@@ -556,7 +556,7 @@ export function sectionTabs(form: HTMLElement, id: string): SectionTabs {
   let head: HTMLElement | null = null;
   const placeUnderHead = () => {
     if (head) {
-      strip.style.top = `${Math.max(0, head.offsetHeight) - 12}px`;
+      strip.style.top = `${head.offsetHeight}px`;
     }
   };
   const findHead = () => {

@@ -905,12 +905,28 @@ body {
   margin: 24px;
   color: var(--ui-text-dim);
 }
-.control-panel-settings {
-  position: absolute;
-  inset: 0;
-}
 .control-panel-settings .settings {
+  position: static;
   background: none;
+}
+.control-panel-settings .settings-links,
+.control-panel-settings .settings-list,
+.control-panel-settings .settings-results {
+  overflow: visible;
+}
+.control-panel-settings .settings-footer {
+  position: sticky;
+  bottom: 0;
+}
+.control-panel-settings .settings-confirm {
+  position: fixed;
+  z-index: 10;
+}
+.control-panel-settings .settings-confirm-box {
+  box-sizing: border-box;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .control-panel-heading {
   padding: 16px 20px 10px;
@@ -1001,7 +1017,7 @@ body {
   font-size: 12px;
 }
 .control-panel-confirm {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 10;
   display: flex;
@@ -1010,7 +1026,11 @@ body {
   background: rgb(0 0 0 / 55%);
 }
 .control-panel-confirm-box {
-  max-width: 400px;
+  max-width: min(400px, 100%);
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   background: var(--ui-wood-3);
   border: 1px solid var(--ui-trim);
@@ -1021,10 +1041,8 @@ body {
   color: #eee;
 }
 .control-panel-confirm-list {
-  max-height: 240px;
   margin: -6px 0 14px;
   padding-left: 18px;
-  overflow-y: auto;
   color: var(--ui-text);
   font-size: 13px;
 }
@@ -1157,13 +1175,32 @@ body {
   margin: 12px 20px;
   align-items: flex-start;
 }
+/* Keep the editor alongside its catalogue on wide pages. On narrow pages the
+   open editor sits above the catalogue so its fields are reachable in one scroll. */
+@media (min-width: 901px) {
+  .items-layout {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .items-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .items-layout > .items-list-box,
+  .items-layout > .items-form {
+    flex: auto;
+    min-width: 0;
+  }
+  .items-layout > .items-form {
+    order: -1;
+  }
+}
 .items-list-box {
   flex: 0 1 300px;
   min-width: 220px;
 }
 .items-list {
-  max-height: 60vh;
-  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1192,7 +1229,7 @@ body {
 }
 .items-form {
   flex: 1 1 480px;
-  min-width: 300px;
+  min-width: 0;
   padding: 12px 16px;
   background: var(--ui-wood-1);
   border: 1px solid var(--ui-line-strong);
@@ -1669,8 +1706,7 @@ body {
   border-top: 1px solid var(--ui-wood-5);
   border-radius: 0 0 6px 6px;
 }
-/* An editor form scrolls on its own: its tabs stick to its very top and its Save bar to its very
-   bottom, with nothing scrolling into a gap above or below them. */
+/* Keep the editor tabs and Save bar in view while the page scrolls. */
 .items-form {
   padding-bottom: 0;
 }
@@ -1683,7 +1719,7 @@ body {
   display: none;
 }
 .items-form .control-panel-tabs {
-  top: -12px;
+  top: 0;
   padding-top: 8px;
 }
 .control-panel-own-save > .control-panel-form-actions {
@@ -1701,107 +1737,15 @@ body {
   border: 1px solid var(--ui-line-strong);
   border-radius: 4px;
 }
-/* On a wide screen an editor page fills the window: the list and the form scroll on their own,
-   so the list never scrolls away and the form's tabs and Save bar stay in view. The World page
-   too: its map list on the left, the map and its tabs on the right (the canvas scrolls sideways
-   in its own box when the form is narrower than the map). */
-@media (min-width: 900px) {
-  .control-panel-main > .items-page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  .control-panel-main > .items-page > * {
-    flex: none;
-  }
-  .control-panel-main > .items-page > .items-layout {
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-wrap: nowrap;
-  }
-  .items-page .items-list-box {
-    display: flex;
-    flex-direction: column;
-    max-height: 100%;
-    overflow-y: auto;
-  }
-  .items-page .items-list-box > .items-list {
-    flex: 1 1 auto;
-    max-height: none;
-  }
-  .items-page .items-form {
-    max-height: 100%;
-    overflow-y: auto;
-  }
-  .world-page .items-form {
-    min-width: 0;
-  }
-  /* An area page (ui/content-area-page.ts): the tab showing fills what is left under the tabs. A
-     list beside a form, or an editor page shown as a tab, fills it exactly; cards scroll. */
-  .control-panel-main > .content-area-page {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  .control-panel-main > .content-area-page > * {
-    flex: none;
-  }
-  .control-panel-main > .content-area-page > .content-area-tabs {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .content-area-tab.content-area-fill:not(.control-panel-tab-hidden) {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    box-sizing: border-box;
-  }
-  .content-area-tab.content-area-fill > * {
-    flex: none;
-  }
-  .content-area-fill > .items-page,
-  .content-area-fill > .content-area-records {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .content-area-fill > .items-page {
-    display: flex;
-    flex-direction: column;
-  }
-  .content-area-fill > .items-page > * {
-    flex: none;
-  }
-  .content-area-fill > .items-page > .items-layout,
-  .content-area-fill > .content-area-records {
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-wrap: nowrap;
-  }
-  .content-area-records .items-list-box {
-    display: flex;
-    flex-direction: column;
-    max-height: 100%;
-    overflow-y: auto;
-  }
-  .content-area-records .items-list-box > .items-list {
-    flex: 1 1 auto;
-    max-height: none;
-  }
-  .content-area-records .items-form {
-    max-height: 100%;
-    overflow-y: auto;
-  }
-}
 /* The World page (ui/world-page.ts): the map canvas, its tile palette and the saved versions. */
 .world-canvas-box {
-  overflow-x: auto;
-  max-width: 100%;
   padding: 4px 0;
 }
 .world-canvas {
   display: block;
   width: 544px;
+  max-width: 100%;
+  height: auto;
   image-rendering: pixelated;
   border: 1px solid var(--ui-wood-5);
   cursor: crosshair;
@@ -1820,8 +1764,6 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  max-height: 260px;
-  overflow-y: auto;
 }
 .world-tile {
   padding: 1px;
@@ -1969,8 +1911,8 @@ body {
 }
 .content-editor-pack pre,
 .content-diff pre {
-  max-height: 320px;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 4px 0 0;
   padding: 8px;
   background: var(--ui-wood-0);
@@ -2244,46 +2186,6 @@ body {
 }
 .activity-run > .activity-status {
   margin: 8px 10px;
-}
-/* On a wide screen the page fills the window: the tabs and filters stay put, and the rows (and an
-   item's totals) scroll in their own panels. */
-@media (min-width: 900px) {
-  .control-panel-main > .activity-log {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  .control-panel-main > .activity-log > * {
-    flex: none;
-  }
-  .control-panel-main > .activity-log > .activity-search:not([hidden]),
-  .control-panel-main > .activity-log > .activity-reconcile:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .activity-search > *,
-  .activity-reconcile > * {
-    flex: none;
-  }
-  .activity-search > .activity-results {
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-wrap: nowrap;
-    align-items: stretch;
-  }
-  .activity-results > .activity-rows,
-  .activity-results > .activity-totals {
-    max-height: 100%;
-    overflow-y: auto;
-    align-self: flex-start;
-  }
-  .activity-reconcile > .activity-runs {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
 }
 /* The Characters page and player hub (ui/characters.ts). */
 .characters [hidden],
@@ -2575,7 +2477,7 @@ body {
   }
   .control-panel .settings-links {
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
   .control-panel .settings-link {
     flex: none;
@@ -4698,8 +4600,6 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 4px;
-  max-height: 360px;
-  overflow-y: auto;
 }
 .tiles-tile {
   display: flex;
@@ -4773,9 +4673,6 @@ body {
   background: var(--ui-wood-1);
   border: 1px solid var(--ui-line-strong);
   border-radius: 6px;
-}
-.content-area-records {
-  align-items: flex-start;
 }
 .content-area-search {
   flex: 0 0 auto;
@@ -4916,8 +4813,6 @@ body {
 .schema-form-pick-list {
   display: flex;
   flex-direction: column;
-  max-height: 420px;
-  overflow-y: auto;
   border: 1px solid var(--ui-wood-4);
   border-radius: 4px;
   background: var(--ui-wood-1);
@@ -5423,6 +5318,7 @@ textarea.schema-form-long {
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   background: var(--ui-wood-1);
   border: 1px solid var(--ui-purple-dim);
@@ -5541,7 +5437,7 @@ select.schema-form-shape {
    form's own padding, with the section tabs stuck under it (control-panel-kit.ts `sectionTabs`). */
 .items-form > .items-form-head.control-panel-sticky-head {
   position: sticky;
-  top: -12px;
+  top: 0;
   z-index: 4;
   margin: -12px -16px 0;
   padding: 12px 16px 4px;

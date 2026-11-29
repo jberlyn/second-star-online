@@ -97,6 +97,18 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   side.setAttribute("aria-label", "Admin pages");
   const main = document.createElement("main");
   main.className = "control-panel-main";
+  main.addEventListener(
+    "click",
+    (event) => {
+      if (event.target instanceof Element && event.target.closest(".items-list .items-list-item")) {
+        const layout = event.target.closest(".items-layout");
+        if (layout) {
+          queueMicrotask(() => layout.scrollIntoView?.({ block: "start" }));
+        }
+      }
+    },
+    { capture: true },
+  );
   const none = document.createElement("p");
   none.className = "control-panel-none";
   none.textContent = "Your role has no admin pages.";
@@ -156,6 +168,7 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       last = p.id;
     }
     main.replaceChildren(p ? p.el : none);
+    main.scrollTop = 0;
     for (const a of side.querySelectorAll<HTMLElement>(".control-panel-link")) {
       if (p && a.dataset.page === p.id) {
         a.setAttribute("aria-current", "page");

@@ -98,6 +98,24 @@ function panelWith(perms: Permission[], changes = { n: 0 }) {
 }
 
 describe("the Control Panel shell", () => {
+  test("opening a record returns to its editor even if selection redraws the list", async () => {
+    const { controlPanel, q } = panelWith(["contentEditor"]);
+    controlPanel.go("items");
+    const page = q(".page-items")!;
+    page.innerHTML =
+      '<div class="items-layout"><ul class="items-list"><li><button class="items-list-item">Record</button></li></ul></div>';
+    const layout = page.querySelector<HTMLElement>(".items-layout")!;
+    const button = page.querySelector<HTMLButtonElement>("button")!;
+    let scrolled = false;
+    layout.scrollIntoView = () => {
+      scrolled = true;
+    };
+    button.addEventListener("click", () => button.remove());
+    button.click();
+    await Promise.resolve();
+    expect(scrolled).toBe(true);
+  });
+
   test("the sidebar lists only the pages and classic tools your role may use, by group", () => {
     const { sidebar, controlPanel, shown } = panelWith(["settings", "contentEditor"]);
     expect(sidebar()).toEqual([
