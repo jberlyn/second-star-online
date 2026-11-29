@@ -21,6 +21,7 @@ import {
   CLOSE,
   type ClientMsg,
   EDITOR_MESSAGE_BYTES,
+  hasAuthoredQuests,
   inGameSchema,
   MAX_MESSAGE_BYTES,
   PACK_DOWNLOAD_PATH,
@@ -600,6 +601,7 @@ export function startGateway(options: GatewayOptions): Gateway {
       token,
       resumed,
       rules: { chatMaxChars: game.settings.chatMaxChars },
+      ...(hasAuthoredQuests() ? { quests: true as const } : {}),
       ...(options.content ? { content: options.content().hash } : {}),
       ...(options.assets ? { assets: options.assets().hash } : {}),
     });

@@ -442,6 +442,11 @@ export function npcMarker(
   return list.length > 0 ? "active" : null;
 }
 
+/** Whether the world has authored quests (the journal shows, markers are worked out). */
+export function hasAuthoredQuests(): boolean {
+  return content().authoredQuests.quests.length > 0;
+}
+
 /**
  * Every NPC any quest names as a giver, a turn-in or one to speak to, lower case: clicking one
  * opens its Bio window even when its NPC file gives it no Bio lines.

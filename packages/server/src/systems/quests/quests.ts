@@ -172,15 +172,24 @@ export function npcOpened(world: World, p: Player, out: Outgoing[], now: number)
   return [...out, ...extra];
 }
 
-/** What the NPC says about `q` for `p` now, and in which state. */
-function textFor(q: AuthoredQuest, p: Player): { state: QuestTextState; text: string } {
+/**
+ * What NPC `npc` says about `q` for `p` now, and in which state: its offer until accepted; then the
+ * turn-in NPC's progress or ready line. The giver of a quest turned in elsewhere repeats its offer.
+ */
+function textFor(
+  q: AuthoredQuest,
+  p: Player,
+  npc: string,
+): { state: QuestTextState; text: string } {
   const a = activeQuest(p.quests, q.id);
   if (!a) {
     return { state: "offer", text: q.offer };
   }
-  return objectivesMet(q, a, p.char.bag)
-    ? { state: "ready", text: q.ready }
-    : { state: "progress", text: q.progress };
+  const ready = objectivesMet(q, a, p.char.bag);
+  if (!lingoEq(npc, turnInNpc(q))) {
+    return { state: "progress", text: q.offer };
+  }
+  return ready ? { state: "ready", text: q.ready } : { state: "progress", text: q.progress };
 }
 
 function textOut(
@@ -208,7 +217,7 @@ export function questOpen(world: World, p: Player, id: string, now: number): Out
   if (!npc || !q || !npcQuestList(world, p, npc, now).some((l) => l.id === id)) {
     return [say(p, QUEST_TEXT.notOffered)];
   }
-  return [textOut(p, npc, q, textFor(q, p))];
+  return [textOut(p, npc, q, textFor(q, p, npc))];
 }
 
 function listOut(world: World, p: Player, npc: string, now: number): Outgoing {
@@ -246,7 +255,7 @@ export function questAccept(world: World, p: Player, id: string, deps: QuestDeps
   const out: Outgoing[] = [say(p, QUEST_TEXT.accepted(q.name))];
   // A quest whose objectives are already met (none, or items already carried) is ready at once.
   out.push(...readyLines(p, new Set()));
-  out.push(textOut(p, npc, q, textFor(q, p)), listOut(world, p, npc, deps.now));
+  out.push(textOut(p, npc, q, textFor(q, p, npc)), listOut(world, p, npc, deps.now));
   out.push(...journalOut(world, p));
   return out;
 }

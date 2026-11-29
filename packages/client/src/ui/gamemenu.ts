@@ -29,6 +29,8 @@ export interface MenuState {
   shortcut(action: KeyAction): string;
   /** The world uses the Class window (issue #15); absent: it does not. */
   classWindow?(): boolean;
+  /** The world has authored quests (the journal); absent: it has none. */
+  questJournal?(): boolean;
 }
 
 export type Room = "general" | "newPlayer" | "tradingPost" | "guild" | "admin";
@@ -46,6 +48,8 @@ export interface MenuActions {
   editNewspaper(): void;
   /** Game ▸ Your Class (issue #15). */
   openClass?(): void;
+  /** Game ▸ Quest Journal (authored quests). */
+  openJournal?(): void;
   returnToGame(): void;
   assassin(mode: AssassinMode): void;
 }
@@ -82,6 +86,11 @@ export function desktopMenus(state: MenuState, act: MenuActions): Menu[] {
         {
           ...item("Your Class", () => act.openClass?.()),
           visible: () => play() && state.classWindow?.() === true,
+        },
+        // The quests in hand, in a world with authored quests.
+        {
+          ...item("Quest Journal", () => act.openJournal?.()),
+          visible: () => play() && state.questJournal?.() === true,
         },
         inGame("Open Friend's List", act.openFriends, "windowFriends"),
         inGame("Who's Online", act.openWho, "windowWho"),

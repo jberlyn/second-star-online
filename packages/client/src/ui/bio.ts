@@ -15,6 +15,10 @@
  * The window title is the NPC's name. Its buttons close it (`close(window)`); closing it any
  * way ends its key lock.
  *
+ * Authored quests (SSO's own): the quests the NPC lists for you (to accept, in progress, or to turn
+ * in), each with its marker, head the profile field, which scrolls under them; picking one opens
+ * its text in the Quest window.
+ *
  * A player's bio (sprites 4-7): the bio field holds the lines (its box type is `adjust`, so it
  * grows with them, an assumption: 1.6's files do not say), Buy and Sell are hidden, the medal
  * strip (channel 7, [17, 113, 241, 129]) shows, and the profile is the read-only profile field
@@ -28,12 +32,14 @@
 import {
   MEDAL_SLOT_WIDTH,
   medalStrip,
+  type NpcQuestView,
   PROFILE_MAX,
   withMonsterLevel,
 } from "@secondstaronline/shared";
 
 import type { Assets } from "../assets.ts";
 import { action } from "./action.ts";
+import { npcQuestList } from "./quests.ts";
 import type { GameWindow, WindowLayer } from "./window.ts";
 
 export const BIO_STAGE = { w: 315, h: 286 } as const;
@@ -57,7 +63,10 @@ export interface BioWindow {
     buy: boolean;
     sell: boolean;
     train: boolean;
+    quests?: readonly NpcQuestView[];
   }): void;
+  /** The NPC's quest list after a change (an accept, a turn-in), while its window is up. */
+  setQuests(quests: readonly NpcQuestView[]): void;
   showPlayer(v: PlayerBio): void;
   /** The strip's member per slot, null where nothing was ever drawn. */
   readonly strip: readonly (number | null)[];
@@ -71,6 +80,8 @@ export interface BioActions {
    * text when it was your own (sprite 6 shown).
    */
   closed(how?: { player: true; profile: string | null }): void;
+  /** A quest in the NPC's list picked: the server sends its text. */
+  openQuest?(id: string): void;
 }
 
 export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions): BioWindow {
@@ -159,6 +170,15 @@ export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions):
 
   /** What is up: an NPC's bio, another player's, or your own (sprite 6). */
   let mode: "npc" | "player" | "own" = "npc";
+  /** An NPC's profile lines, under its quest list. */
+  let profileText = "";
+  const drawProfile = (quests: readonly NpcQuestView[]) => {
+    profile.classList.toggle("bio-profile-quests", quests.length > 0);
+    profile.replaceChildren(
+      ...(quests.length > 0 ? [npcQuestList(a, quests, (id) => act.openQuest?.(id))] : []),
+      document.createTextNode(profileText),
+    );
+  };
   const win = layer.create({
     title: "BioWindow",
     name: "bio",
@@ -187,7 +207,8 @@ export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions):
       mode = "npc";
       win.setTitle(withMonsterLevel(v.name, v.level));
       bio.textContent = v.bio.join("\n");
-      profile.textContent = v.profile.join("\n");
+      profileText = v.profile.join("\n");
+      drawProfile(v.quests ?? []);
       profile.hidden = false;
       myProfile.hidden = true;
       medals.hidden = true;
@@ -196,8 +217,14 @@ export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions):
       train.hidden = !v.train;
       win.open();
     },
+    setQuests(quests) {
+      if (mode === "npc" && win.isOpen) {
+        drawProfile(quests);
+      }
+    },
     showPlayer(v) {
       mode = v.own ? "own" : "player";
+      profile.classList.remove("bio-profile-quests");
       win.setTitle(v.title);
       bio.textContent = v.bio.join("\n");
       profile.textContent = v.profile;

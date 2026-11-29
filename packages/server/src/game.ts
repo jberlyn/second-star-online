@@ -39,6 +39,7 @@ import {
   type HousePreview,
   HUB_EDITS,
   HUB_TEXT,
+  hasAuthoredQuests,
   hubArgs,
   hullMax,
   type InGameMsg,
@@ -4620,9 +4621,12 @@ export function createGame(deps: GameDeps): Game {
       // a publish this waits until it commits, so a publish that fails tells nobody anything.
       const told = new Set<string>();
       const out: Outgoing[] = [];
-      const contentMsg: ServerMsg = assets
-        ? { t: "content", hash, assets }
-        : { t: "content", hash };
+      const contentMsg: ServerMsg = {
+        t: "content",
+        hash,
+        ...(assets ? { assets } : {}),
+        ...(hasAuthoredQuests() ? { quests: true as const } : {}),
+      };
       for (const room of world.rooms.values()) {
         const events: DeltaEvent[] = [
           ...(bodyEvents.get(room) ?? []),

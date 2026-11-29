@@ -150,6 +150,7 @@ const GROUP_KEYS: Record<string, readonly (keyof ItemDefinition)[]> = {
     "paperdoll",
     "inEditorList",
     "inPlayerShops",
+    "questBound",
   ],
   weapon: ["attack", "trains", "cooldowns", "sound"],
   armour: ["armour", "elemental", "spellDefense", "gear"],
@@ -1281,6 +1282,12 @@ export function createItemsPage(actions: ItemsPageActions): ItemsPage {
         "Players can sell it in their shops",
         "items-in-shops",
         (on) => put(work, ["inPlayerShops"], on ? true : undefined),
+      ),
+      check(
+        work.questBound === true,
+        "A quest item: it cannot be traded, banked, dropped, given or put in a container, and goes when its quest is abandoned",
+        "items-quest-bound",
+        (on) => put(work, ["questBound"], on ? true : undefined),
       ),
       check(
         work.inEditorList === true,

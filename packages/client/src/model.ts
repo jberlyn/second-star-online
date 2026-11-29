@@ -43,6 +43,7 @@ import {
   newAttackTimers,
   newFx,
   type PlayerView,
+  type QuestMarksEvent,
   type SelfState,
   STEP_FRAMES,
   STEPFRAMES_PER_FRAME,
@@ -195,6 +196,11 @@ export interface Model {
   vitals: VitalsView | null;
   playerTooltipHealth: Map<string, TooltipHealth>;
   monsterTooltipHealth: Map<number, { name: string; health: TooltipHealth }>;
+  /**
+   * The authored quests' marker over the NPC in each roster slot 1-4 (index = slot - 1), as the
+   * server worked them out for this player; null for none. A new map clears them.
+   */
+  questMarks: (QuestMark | null)[];
   effects: Effect[];
   floaties: Floatie[];
   /** Sounds to play this frame, with their channels (the app drains it). */
@@ -256,6 +262,7 @@ export function createModel(): Model {
     vitals: null,
     playerTooltipHealth: new Map(),
     monsterTooltipHealth: new Map(),
+    questMarks: [null, null, null, null],
     effects: [],
     floaties: [],
     sounds: [],
@@ -360,6 +367,7 @@ export function applySnapshot(
   m.fx = [];
   m.peers = new Map(snap.players.map((p) => [p.id, toPeer(p)]));
   m.monsters = new Map(snap.monsters.map((v) => [v.slot, toMonster(v)]));
+  m.questMarks = [null, null, null, null];
   for (const v of snap.monsters) {
     m.slotNames[v.slot - 1] = v.name;
   }
@@ -372,9 +380,15 @@ export function applySnapshot(
   m.keyLock = m.self.crafting === true;
 }
 
+/** An authored quest's marker over an NPC: yellow "!", yellow "?" or grey "?". */
+export type QuestMark = NonNullable<QuestMarksEvent["marks"][number]>;
+
 export function applyDelta(m: Model, events: readonly DeltaEvent[]): void {
   for (const ev of events) {
     switch (ev.e) {
+      case "questMarks":
+        m.questMarks = [0, 1, 2, 3].map((i) => ev.marks[i] ?? null);
+        break;
       case "tooltipHealth":
         m.playerTooltipHealth = new Map(ev.players.map(({ id, health }) => [id, health]));
         m.monsterTooltipHealth = new Map(

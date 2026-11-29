@@ -65,9 +65,17 @@ import {
   MONSTER_STEP_FRAMES,
   type Model,
   monsterPixel,
+  type QuestMark,
   walkerPixel,
 } from "./model.ts";
 import { drawGhost } from "./ui/placement.ts";
+
+/** The engine's marker pictures (`assets/engine/fx`), which a pack's of the same name replace. */
+export const QUEST_MARK_SPRITE: Record<QuestMark, string> = {
+  available: "QuestAvailable",
+  ready: "QuestReady",
+  active: "QuestActive",
+};
 
 /** The floatie fields FX Txt1-7: Arial 12 bold (text-styles.jsonl). */
 export const FLOATIE_FONT = "bold 12px Arial, Helvetica, sans-serif";
@@ -505,6 +513,28 @@ export function createPlayfield(assets: Assets): Playfield {
       drawGround("overLayer3");
       for (const draw of riders) {
         draw();
+      }
+      // Authored quests' markers, over everything but the hit splats: centred above each NPC's
+      // picture, as the server worked them out for this player.
+      for (const m of model.monsters.values()) {
+        const mark = model.questMarks[m.slot - 1];
+        if (!mark) {
+          continue;
+        }
+        const { px, py } = monsterPixel(m);
+        const s = assets.sprite(
+          "bodies",
+          `${m.body}-${walkFrame(m.frames, MONSTER_STEP_FRAMES)}-${m.facing}`,
+        );
+        const [, , , w, , rx, ry] = s ?? [0, 0, 0, 0, 0, 0, 40];
+        drawSprite(
+          ctx,
+          assets,
+          "fx",
+          QUEST_MARK_SPRITE[mark],
+          px - rx + Math.floor(w / 2),
+          py - ry - 2,
+        );
       }
       for (const e of model.effects) {
         if (e.kind === "splat") {

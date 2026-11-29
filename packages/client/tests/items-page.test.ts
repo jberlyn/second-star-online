@@ -571,6 +571,7 @@ describe("the rest of the definition (#30 stage 4)", () => {
     t.act<HTMLInputElement>("items-breaks-weapon-LeftHandE").click();
     t.act<HTMLInputElement>("items-ground-blocks").click();
     t.act<HTMLInputElement>("items-in-shops").click();
+    t.act<HTMLInputElement>("items-quest-bound").click();
     const tier = t.act<HTMLInputElement>("items-tools-tier");
     tier.value = "";
     tier.dispatchEvent(new Event("input"));
@@ -581,6 +582,8 @@ describe("the rest of the definition (#30 stage 4)", () => {
     expect(data.breaks).toEqual({ weapon: ["LeftHandE"] });
     expect(data.ground).toEqual({ blocks: true });
     expect(data.inPlayerShops).toBe(true);
+    // A quest item (authored quests).
+    expect(data.questBound).toBe(true);
   });
 
   test("clearing a group's last field leaves the group out, and a bad number is refused", () => {

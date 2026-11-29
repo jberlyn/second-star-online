@@ -254,6 +254,7 @@ const FIELD_LABELS: Record<string, string> = {
   "container/capacity": "Container size",
   inEditorList: "World page list",
   inPlayerShops: "Player shops",
+  questBound: "Quest item",
 };
 
 /** A definition's field keys as the page names them in a message. */

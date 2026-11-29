@@ -135,6 +135,7 @@ import { createPaintUi } from "./ui/paint.ts";
 import { createPanel, type Tab } from "./ui/panel.ts";
 import { type Ghost, ghostTile, placementClick } from "./ui/placement.ts";
 import { createPlayerSettingsWindow } from "./ui/player-settings.ts";
+import { createJournal, createQuestWindow } from "./ui/quests.ts";
 import { creationScreen, loginScreen, type Screen, titleScreen } from "./ui/screens.ts";
 import { createSettingsPanel } from "./ui/settings.ts";
 import { createGameView, type GameView } from "./ui/shells.ts";
@@ -291,12 +292,15 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
 
   /** The title screen is the screen showing (the menu bar hides Game there). */
   let atTitle = false;
+  /** The world has authored quests: Game ▸ Quest Journal shows. */
+  let questsOn = false;
   const menuState: MenuState = {
     inPlay: () => model.self !== null,
     atTitle: () => atTitle,
     can: (permission) => permissions.has(permission),
     shortcut: (act) => primaryKeyLabel(input.bindings, act),
     classWindow: () => hasContent() && classWindowOn(),
+    questJournal: () => questsOn,
   };
   const menuActions: MenuActions = {
     // Game > Return To Title Screen: in play it is today's Log out.
@@ -328,6 +332,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       conn.send({ t: "newspaperLoad" });
     },
     openClass: () => send({ t: "classOpen" }),
+    openJournal: () => send({ t: "journalOpen" }),
     returnToGame: () => {
       if (editing) {
         conn.send({ t: "editClose" });
@@ -381,6 +386,16 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   // The Class window (issue #15): your class and the ways out of it.
   const classWin = createClassWindow(assets, windows, {
     promote: (code) => send({ t: "classPromote", code }),
+  });
+  // Authored quests: a quest's text from an NPC, and the journal.
+  const questWin = createQuestWindow(assets, windows, {
+    accept: (quest) => send({ t: "questAccept", quest }),
+    turnIn: (quest, choice) =>
+      send({ t: "questTurnIn", quest, ...(choice === null ? {} : { choice }) }),
+  });
+  const journal = createJournal(assets, windows, {
+    abandon: (quest) => send({ t: "questAbandon", quest }),
+    closed: () => send({ t: "journalClose" }),
   });
   const room = createChatRoomWindow(assets, windows, {
     say: (text) => send({ t: "roomSay", text }),
@@ -508,7 +523,10 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       }
       model.keyLock = false;
       send({ t: "npcClose" });
+      // A quest is accepted or turned in from its NPC's window: closing that closes the quest.
+      questWin.window.close();
     },
+    openQuest: (quest) => send({ t: "questOpen", quest }),
   });
   const shop = createShopWindow(assets, {
     buy: (line, count) => send({ t: "buy", line, count }),
@@ -1670,6 +1688,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
   const handleMessage = (msg: ServerMsg) => {
     switch (msg.t) {
       case "welcome":
+        questsOn = msg.quests === true;
         chatInput.maxLength = msg.rules.chatMaxChars;
         room.setMaxChars(msg.rules.chatMaxChars);
         adminChat.setMaxChars(msg.rules.chatMaxChars);
@@ -1805,6 +1824,15 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
       case "classWindow":
         classWin.show(msg.view);
         return;
+      case "questText":
+        questWin.show(msg);
+        return;
+      case "npcQuests":
+        bio.setQuests(msg.quests);
+        return;
+      case "journal":
+        journal.show(msg);
+        return;
       case "spellbook":
         model.spellbook = msg.spells;
         panel.spellbook.setSpells(msg.spells);
@@ -1937,7 +1965,9 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
         worldPage.receive(msg);
         return;
       case "content":
-        // The content sync fetches and installs the store; nothing else to do here.
+        // The content sync fetches and installs the store; the journal follows the world's quests.
+        questsOn = msg.quests === true;
+        menuBar.refresh();
         return;
       case "characterList":
         charactersPage.receiveList(msg);

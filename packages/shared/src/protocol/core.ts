@@ -408,6 +408,8 @@ export type CoreServerMsg =
        * `chatMaxChars`).
        */
       rules: { chatMaxChars: number };
+      /** The world has authored quests: the Game menu shows the quest journal. */
+      quests?: true;
       /**
        * The published content store's hash: a client holding another store fetches
        * `/content/<hash>.json` and installs it before it plays (a deploy or a publish while it

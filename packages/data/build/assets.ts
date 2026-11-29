@@ -141,6 +141,11 @@ export interface BuildOptions {
   packArtDir?: string;
   addedDir?: string;
   /**
+   * The engine's own atlas art (default `assets/engine/` in the repo): pictures every world draws
+   * whatever packs it has, such as the quest markers. A pack's sprite of the same name wins.
+   */
+  engineDir?: string;
+  /**
    * Where the Minimal pack's atlases go: MINIMAL_ART_DIR, or `<outDir>/minimal-art` when `outDir`
    * is given.
    */
@@ -237,6 +242,7 @@ function inputHash(
   sounds: ManifestSound[],
   addedDir: string,
   minimalArt: string,
+  engineDir?: string,
 ): string {
   const h = new Bun.CryptoHasher("sha256");
   h.update(`v${BUILD_VERSION}\n`);
@@ -269,6 +275,13 @@ function inputHash(
     hashFile(s.file);
     hashFile(s.json);
   }
+  if (engineDir !== undefined) {
+    for (const s of listAdded(engineDir).art) {
+      h.update(relative(engineDir, s.png));
+      h.update(readFileSync(s.png));
+      h.update(readFileSync(s.json));
+    }
+  }
   for (const f of [
     "assets-lib/added.ts",
     "assets-lib/key.ts",
@@ -295,6 +308,7 @@ export function buildAssets(options: BuildOptions = {}): BuildStats {
   const repoRoot = options.repoRoot ?? REPO_ROOT;
   const outDir = options.outDir ?? ASSETS_DIR;
   const addedDir = options.addedDir ?? join(repoRoot, "assets", "added");
+  const engineDir = options.engineDir ?? join(repoRoot, "assets", "engine");
   const bitmaps = readManifest(repoRoot);
   const subBitmaps = readSubManifests(repoRoot);
   const selection = selectMembers(bitmaps, subBitmaps, readSounds(repoRoot));
@@ -305,6 +319,7 @@ export function buildAssets(options: BuildOptions = {}): BuildStats {
     selection.sounds,
     addedDir,
     JSON.stringify(minimalArt),
+    engineDir,
   );
   const indexPath = join(outDir, "index.json");
   // A build into another folder (a test) keeps the pack's art beside it, never in the real pack.
@@ -534,13 +549,44 @@ export function buildAssets(options: BuildOptions = {}): BuildStats {
     sounds: {},
   };
   writeFileSync(join(minimalArtDir, "index.json"), `${JSON.stringify(minimalIndex)}\n`);
-  const noAtlases = Object.fromEntries(
-    groups.map((g) => [g, { sheets: [], sprites: {} }]),
+  // The engine's own atlas art (the quest markers): packed per group into the engine's folder,
+  // under every pack, so any pack's sprite of the same name is drawn instead.
+  const engineArt = listAdded(engineDir).art;
+  const engineAtlases = Object.fromEntries(
+    groups.map((group) => {
+      const sources: Source[] = engineArt
+        .filter((a) => a.group === group)
+        .map((a) => ({
+          name: a.name,
+          key: a.name.toLowerCase(),
+          img: () => decodePng(new Uint8Array(readFileSync(a.png))),
+          regX: a.side.regX,
+          regY: a.side.regY,
+          rule: ruleForSidecar(a.side.key),
+          mirrored: false,
+        }));
+      if (sources.length === 0) {
+        return [group, { sheets: [], sprites: {} }];
+      }
+      const images = new Map<string, Rgba>();
+      for (const src of sources) {
+        const img = src.img();
+        applyKey(img, src.rule);
+        images.set(src.key, img);
+      }
+      const packed = packAtlas(sources, images);
+      const files = packed.sheets.map((sheet, i) => {
+        const file = `engine-${group}-${i}.png`;
+        write(file, encodePng(sheet));
+        return file;
+      });
+      return [group, { sheets: files, sprites: packed.sprites }];
+    }),
   ) as unknown as Record<AtlasGroup, AtlasIndex>;
   const index: AssetIndex = {
     version: 1,
     inputHash: hash,
-    atlases: noAtlases,
+    atlases: engineAtlases,
     ui,
     sounds: engineSounds,
   };

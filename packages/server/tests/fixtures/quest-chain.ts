@@ -148,7 +148,11 @@ export function questChainRows(base: ContentData, quests = QUEST_CHAIN): ChainRo
       dataset: "classes",
       part: "skills",
       key: "Mining",
-      data: { ...mining, skill: "Mining", progression: { model: "xp", curve: "steady" } },
+      data: {
+        ...mining,
+        skill: "Mining",
+        progression: { model: "xp", curve: "steady", on: { gather: { xp: 25 } } },
+      },
     },
     ...quests.map((q) => ({ dataset: "authoredQuests", part: "quests", key: q.id, data: q })),
   ];

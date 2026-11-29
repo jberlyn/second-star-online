@@ -1738,6 +1738,8 @@ export type ContentServerMsg =
   | {
       t: "content";
       hash: string;
+      /** The new store has authored quests (the journal shows); absent: it has none. */
+      quests?: true;
       /**
        * The asset index's hash (issue #29): when it differs from the one loaded, fetch
        * `/assets/index.json` again and load the sheets and sounds that changed.

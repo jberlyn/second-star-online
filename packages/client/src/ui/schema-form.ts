@@ -223,9 +223,11 @@ export function fits(s: JsonSchema, v: unknown): boolean {
       }
       const o = v as Record<string, unknown>;
       if (s.properties) {
+        const required = new Set(s.required ?? []);
         for (const [k, p] of Object.entries(s.properties)) {
-          // A constant field tells two object shapes apart.
-          if (p.const !== undefined && o[k] !== p.const) {
+          // A constant field tells two object shapes apart; an optional one (a flag that is there or
+          // not) only by a value that differs.
+          if (p.const !== undefined && (k in o ? o[k] !== p.const : required.has(k))) {
             return false;
           }
         }
@@ -288,6 +290,15 @@ export function entryTitle(
 ): string {
   if (v !== null && typeof v === "object" && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
+    // The shared conditions and effects and a quest's objectives, by the field that tells each kind
+    // apart: "Kill Slime", "Finished wolf-trouble", "Join mage".
+    for (const [k, said] of QUEST_WORDS) {
+      const x = o[k];
+      if ((typeof x === "string" && x.trim() !== "") || typeof x === "number") {
+        const t = `${said} ${String(x)}`;
+        return t.length > 48 ? `${t.slice(0, 45)}…` : t;
+      }
+    }
     for (const k of [
       "name",
       "label",
@@ -351,6 +362,17 @@ export function entryTitle(
   }
   return `Entry ${at + 1}`;
 }
+
+/** Entry names for the kinds of objective, condition and effect, by their telling field. */
+const QUEST_WORDS: readonly [string, string][] = [
+  ["kill", "Kill"],
+  ["collect", "Bring"],
+  ["speak", "Speak to"],
+  ["gather", "Gather with"],
+  ["questDone", "Finished"],
+  ["questNotDone", "Not chosen"],
+  ["warp", "Send to"],
+];
 
 /** A field's built control: its element and how to read it back. */
 interface Built {

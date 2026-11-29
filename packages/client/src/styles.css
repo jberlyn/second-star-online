@@ -5380,6 +5380,93 @@ textarea.schema-form-long {
 .class-checks li > span:last-of-type {
   flex: 1;
 }
+/* Authored quests (ui/quests.ts): the quest's text and the journal in the crafting window's look,
+   and the NPC's quest list at the head of the Bio window's profile field. */
+.quest-window .crafting-right {
+  gap: 4px;
+}
+.quest-head {
+  margin-bottom: 4px;
+}
+.quest-speech {
+  margin: 0 0 6px;
+  padding: 4px 6px;
+  background: var(--ui-wood-surface);
+  border-left: 2px solid var(--ui-trim-light);
+  color: var(--ui-text-soft);
+  line-height: 1.35;
+}
+.quest-npc {
+  color: var(--ui-purple-pale);
+  font-weight: bold;
+}
+.quest-objectives li.have {
+  color: #9fe09f;
+}
+.quest-count {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.quest-choice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.quest-choice input {
+  margin: 0;
+  accent-color: var(--ui-purple-light);
+}
+.quest-glyph {
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+.journal-count {
+  padding: 0 2px;
+}
+.journal-row.journal-ready .crafting-row-level {
+  color: #ffde00;
+}
+.journal-warn {
+  align-self: center;
+  color: #f08080;
+  font-size: 11px;
+}
+.bio-profile.bio-profile-quests {
+  overflow-y: auto;
+}
+.bio-quests {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 4px;
+  white-space: normal;
+}
+.bio-quest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 2px;
+  background: none;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+.bio-quest:hover,
+.bio-quest:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+.bio-quest-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bio-quest-active .bio-quest-name {
+  color: #c8c8c8;
+}
 /* A "+ New …" dialog (control-panel-kit.ts `newDialog`): over the whole page, its fields stacked. */
 .control-panel-dialog {
   position: fixed;

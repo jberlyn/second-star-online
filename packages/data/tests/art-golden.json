@@ -1,5 +1,8 @@
 {
   "engine": {
+    "fx:questactive": "5c77e14af1d8e76e",
+    "fx:questavailable": "ea27cfe39e7964aa",
+    "fx:questready": "3ff24ef092ca9c0e",
     "sound:clicksound": "2a82765c25ad25aa",
     "sound:clicksound2": "944b3890f7b17c36",
     "ui:awaymessagewindow:3": "e53ae360c5cd61a7",
