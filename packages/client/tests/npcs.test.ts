@@ -3,6 +3,8 @@
  * player menu and the trade window.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import type { AssetIndex } from "@secondstaronline/data";
 import { emptyBag, type InventoryView, NO_EQUIPMENT } from "@secondstaronline/shared";
@@ -46,6 +48,25 @@ function shop() {
 }
 
 describe("the shop and vault window (channels 210-219)", () => {
+  test("a long list scrolls only vertically: its scrollbar narrows the name column, never adds a horizontal one", () => {
+    const style = document.createElement("style");
+    style.textContent = readFileSync(join(import.meta.dir, "../src/styles.css"), "utf8");
+    document.body.append(style);
+    const s = shop();
+    s.w.showList(
+      "buy",
+      Array.from({ length: 40 }, (_, i) => ({ line: i + 1, item: `Item ${i}`, price: 80000 })),
+    );
+    const list = s.q<HTMLElement>(".shop-list:not(.shop-vault)");
+    expect(getComputedStyle(list).overflowX).toBe("hidden");
+    expect(getComputedStyle(list).overflowY).toBe("auto");
+    // The name column takes what the price column leaves (130 px of the 176 px field, less any
+    // scrollbar); the price column keeps its 46 px.
+    expect(getComputedStyle(s.rows()[0] as HTMLElement).gridTemplateColumns).toBe(
+      "minmax(0, 1fr) 46px",
+    );
+    style.remove();
+  });
   test("a line click plays Clicksound2 first, then is ignored while PROCESSING shows", () => {
     const s = shop();
     s.w.showList("buy", [

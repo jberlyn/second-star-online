@@ -3399,6 +3399,9 @@ body {
 }
 .shop-list {
   overflow-y: auto;
+  /* The rows fill the field exactly; a long list's scrollbar takes its width from the name
+     column instead of adding a horizontal scrollbar. */
+  overflow-x: hidden;
   scrollbar-width: thin;
   color: #fff;
   font:
@@ -3411,7 +3414,7 @@ body {
 }
 .shop-row {
   display: grid;
-  grid-template-columns: 130px 46px;
+  grid-template-columns: minmax(0, 1fr) 46px;
   cursor: default;
   padding-left: 1px;
 }
