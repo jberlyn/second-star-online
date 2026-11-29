@@ -34,7 +34,6 @@ import {
   FOG_TEXTURES,
   fillRect,
   floodFill,
-  footBlocked,
   isPaletteCode,
   itemSprite,
   type LayerIndex,
@@ -42,11 +41,15 @@ import {
   MAP_WIDTH,
   MapHistory,
   type MapListEntry,
+  mapWalkGrid,
   NO_FOG,
   normRect,
+  paintWalk,
   pasteClip,
   type TileRect,
   tileBlocked,
+  type WalkBrush,
+  walkOverrideAt,
 } from "@secondstaronline/shared";
 
 import { type Assets, drawSprite } from "../assets.ts";
@@ -104,6 +107,7 @@ export type Tool =
   | "pick"
   | "select"
   | "paste"
+  | "walk"
   | "place";
 
 const TOOLS: readonly (readonly [Tool, string])[] = [
@@ -115,6 +119,14 @@ const TOOLS: readonly (readonly [Tool, string])[] = [
   ["pick", "Eyedropper"],
   ["select", "Select"],
   ["paste", "Paste"],
+  ["walk", "Walkability"],
+];
+
+/** The walkability brushes, in words. */
+const WALK_BRUSHES: readonly (readonly [WalkBrush, string])[] = [
+  ["block", "Block: no one walks here"],
+  ["walk", "Walk: anyone on foot walks here"],
+  ["clear", "Clear: as the tile says"],
 ];
 
 /** What each tool does, shown under the toolbar. */
@@ -127,6 +139,7 @@ const TOOL_HELP: Record<Tool, string> = {
   pick: "Eyedropper: click a tile on the map to paint with it.",
   select: "Select: drag a box, then Copy, Cut or Clear it.",
   paste: "Paste: click where the top-left corner of the copy goes.",
+  walk: "Walkability: click or drag over tiles to block them or let walkers through, whatever the tile is. Clear puts a tile back to what its tile says. Players and monsters on foot follow it; boats, airships, spells and arrows keep to the tiles.",
   place: "Click the tile on the map.",
 };
 
@@ -157,6 +170,9 @@ const DRAW_ORDER: readonly (readonly [LayerIndex, number])[] = [
 ];
 
 const PX = 32;
+/** What the line under the map says before the pointer is on a tile. */
+const HOVER_HELP =
+  "Point at a tile to see what is on it. A red corner marks a tile players can't walk onto by its tile; a red cross marks one blocked by the Walkability tool, and a green ring one it lets walkers onto.";
 /** A map position the server takes (the protocol's bound). */
 const GRID_MAX = 1_000_000;
 const onGrid = (n: number) => Number.isInteger(n) && Math.abs(n) <= GRID_MAX;
@@ -353,6 +369,18 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     o.textContent = n;
     layerSel.append(o);
   });
+  const walkBrushSel = action(document.createElement("select"), "world-walk-brush");
+  walkBrushSel.id = "world-walk-brush";
+  for (const [v, t] of WALK_BRUSHES) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t;
+    walkBrushSel.append(o);
+  }
+  const walkNote = document.createElement("p");
+  walkNote.className = "control-panel-field-help world-walk-note";
+  walkNote.setAttribute("aria-live", "polite");
+  walkNote.hidden = true;
   const shown = [true, true, true, true];
   const visBox = document.createElement("div");
   visBox.className = "items-checks";
@@ -421,11 +449,10 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
   currentTile.className = "control-panel-field-help world-current-tile";
   const toolRow = document.createElement("div");
   toolRow.className = "items-filters world-tool-row";
-  toolRow.append(
-    labelled("Tool", toolSel),
-    labelled("Paint on", layerSel),
-    labelled("Zoom", zoomSel),
-  );
+  const layerField = labelled("Paint on", layerSel);
+  const brushField = labelled("Brush", walkBrushSel);
+  brushField.hidden = true;
+  toolRow.append(labelled("Tool", toolSel), layerField, brushField, labelled("Zoom", zoomSel));
   const stepButtons = document.createElement("div");
   stepButtons.className = "content-buttons world-steps";
   stepButtons.append(undoBtn, redoBtn, copyBtn, cutBtn, deleteBtn);
@@ -455,7 +482,7 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
   );
   const toolbar = document.createElement("div");
   toolbar.className = "world-toolbar";
-  toolbar.append(toolRow, toolHelp, currentTile, stepButtons);
+  toolbar.append(toolRow, toolHelp, currentTile, walkNote, stepButtons);
 
   // Canvas.
   const canvas = action(document.createElement("canvas"), "world-canvas");
@@ -468,8 +495,7 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
   const hover = document.createElement("p");
   hover.className = "control-panel-field-help";
   hover.setAttribute("aria-live", "polite");
-  hover.textContent =
-    "Point at a tile to see what is on it. A red corner marks a tile players can't walk onto.";
+  hover.textContent = HOVER_HELP;
 
   // Palette.
   const paletteSearch = noAutofill(action(document.createElement("input"), "world-palette-search"));
@@ -898,6 +924,12 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     tool = t;
     toolSel.value = t === "place" ? "pencil" : t;
     toolHelp.textContent = TOOL_HELP[t];
+    // The walkability brush replaces the tile and layer while its tool is on.
+    brushField.hidden = t !== "walk";
+    walkNote.hidden = t !== "walk";
+    layerField.hidden = t === "walk";
+    currentTile.hidden = t === "walk";
+    noteWalk();
     if (t !== "place") {
       placing = null;
     }
@@ -979,15 +1011,7 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     }
     ctx.globalAlpha = 1;
     drawFog(ctx, fog.layer, fog.blend);
-    // Tiles a walker cannot step on (the game's rule: layer 1 or layer 2), marked with a corner.
-    ctx.fillStyle = "rgba(255,64,64,0.8)";
-    for (let y = 1; y <= MAP_HEIGHT; y++) {
-      for (let x = 1; x <= MAP_WIDTH; x++) {
-        if (footBlocked(codeAt(map, 0, x, y), codeAt(map, 1, x, y))) {
-          ctx.fillRect((x - 1) * PX, (y - 1) * PX, 5, 5);
-        }
-      }
-    }
+    drawWalkability(ctx, map);
     if (assets) {
       for (const it of map.items) {
         drawSprite(
@@ -1035,6 +1059,79 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
         (r.y1 - r.y0 + 1) * PX - 2,
       );
     }
+  };
+  /**
+   * The grid walkers actually walk on (the game's rule: the tiles of layers 1 and 2 with the map's
+   * walkability overrides, `mapWalkGrid`). A tile its tile blocks gets a red corner; a tile forced
+   * blocked a red cross, and one forced walkable a green ring, so each is told apart from the
+   * other and from a tile-rule block. With the Walkability tool on, every blocked tile is tinted.
+   */
+  const drawWalkability = (ctx: CanvasRenderingContext2D, m: EditorMap) => {
+    const grid = mapWalkGrid(m.layers[0], m.layers[1], m.walkOverrides);
+    const strong = tool === "walk";
+    for (let y = 1; y <= MAP_HEIGHT; y++) {
+      for (let x = 1; x <= MAP_WIDTH; x++) {
+        const px = (x - 1) * PX;
+        const py = (y - 1) * PX;
+        const walkable = grid[y - 1]?.[x - 1] === true;
+        const o = walkOverrideAt(m.walkOverrides, x, y);
+        if (strong && !walkable) {
+          ctx.fillStyle = "rgba(255,64,64,0.3)";
+          ctx.fillRect(px, py, PX, PX);
+        }
+        if (!o) {
+          if (!walkable) {
+            ctx.fillStyle = "rgba(255,64,64,0.8)";
+            ctx.fillRect(px, py, 5, 5);
+          }
+          continue;
+        }
+        ctx.lineWidth = 3;
+        if (o.walk) {
+          ctx.strokeStyle = "rgba(0,0,0,0.6)";
+          ctx.beginPath();
+          ctx.arc(px + PX / 2, py + PX / 2, PX / 2 - 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#4ce08a";
+          ctx.stroke();
+        } else {
+          const cross = () => {
+            ctx.beginPath();
+            ctx.moveTo(px + 7, py + 7);
+            ctx.lineTo(px + PX - 7, py + PX - 7);
+            ctx.moveTo(px + PX - 7, py + 7);
+            ctx.lineTo(px + 7, py + PX - 7);
+            ctx.stroke();
+          };
+          ctx.strokeStyle = "rgba(0,0,0,0.6)";
+          cross();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ff5a5a";
+          cross();
+        }
+      }
+    }
+  };
+  /** The Walkability tool's count of forced tiles. */
+  const noteWalk = () => {
+    const list = map?.walkOverrides ?? [];
+    const opened = list.filter((o) => o.walk).length;
+    const blocked = list.length - opened;
+    walkNote.textContent =
+      list.length === 0
+        ? "Every tile follows what its tile says: nothing is forced yet."
+        : `${blocked} ${blocked === 1 ? "tile" : "tiles"} forced blocked (red cross), ${opened} forced walkable (green ring). Tinted tiles are the ones walkers can't step on.`;
+  };
+  /** The words for a tile's walkability, for the line under the map. */
+  const walkWords = (m: EditorMap, x: number, y: number): string => {
+    const o = walkOverrideAt(m.walkOverrides, x, y);
+    if (o) {
+      return o.walk ? " · forced walkable" : " · forced blocked";
+    }
+    return mapWalkGrid(m.layers[0], m.layers[1])[y - 1]?.[x - 1] === true
+      ? ""
+      : " · players can't walk here";
   };
   const tileAtEvent = (e: PointerEvent | MouseEvent) => {
     const r = canvas.getBoundingClientRect();
@@ -1086,6 +1183,11 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
           change(pasteClip(map, clip, x, y));
         }
         return;
+      case "walk":
+        drag = { x, y, before: map };
+        map = paintWalk(map, x, y, walkBrushSel.value as WalkBrush);
+        draw();
+        return;
       case "place": {
         if (!placing) {
           return;
@@ -1112,13 +1214,16 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
   };
   const moveTo = (x: number, y: number) => {
     hover.textContent = map
-      ? `Tile ${x}, ${y}: ${LAYER_SHORT.map((n, i) => `${n} ${codeAt(map as EditorMap, i as LayerIndex, x, y) || "none"}`).join(" · ")}${footBlocked(codeAt(map, 0, x, y), codeAt(map, 1, x, y)) ? " · players can't walk here" : ""}`
+      ? `Tile ${x}, ${y}: ${LAYER_SHORT.map((n, i) => `${n} ${codeAt(map as EditorMap, i as LayerIndex, x, y) || "none"}`).join(" · ")}${walkWords(map, x, y)}`
       : "";
     if (!drag || !map) {
       return;
     }
     if (tool === "pencil" || tool === "fat") {
       map = brush(map, layerNow(), tool, tile, x, y);
+      draw();
+    } else if (tool === "walk") {
+      map = paintWalk(map, x, y, walkBrushSel.value as WalkBrush);
       draw();
     } else if ((tool === "rect" || tool === "select") && selection) {
       selection = { ...selection, x1: x, y1: y };
@@ -1520,6 +1625,7 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     for (const b of [copyBtn, cutBtn, deleteBtn]) {
       b.disabled = selection === null;
     }
+    noteWalk();
   };
 
   /** A dot on each tab that holds something (`data-used`). */

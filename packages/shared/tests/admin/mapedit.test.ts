@@ -17,6 +17,7 @@ import {
   floodFill,
   MapHistory,
   normRect,
+  paintWalk,
   pasteClip,
 } from "../../src/index.ts";
 
@@ -86,5 +87,29 @@ describe("the World page's editing model (issue #33)", () => {
     h.push(b);
     expect(h.canRedo).toBe(false);
     expect(h.undo(a)).toEqual(b);
+  });
+});
+
+describe("the walkability brush", () => {
+  test("Block, Walk and Clear force a tile or put it back; an unchanged tile is the same map", () => {
+    const m = base();
+    const blocked = paintWalk(m, 4, 4, "block");
+    expect(blocked.walkOverrides).toEqual([{ x: 4, y: 4, walk: false }]);
+    expect(paintWalk(blocked, 4, 4, "block")).toBe(blocked);
+    const opened = paintWalk(blocked, 4, 4, "walk");
+    expect(opened.walkOverrides).toEqual([{ x: 4, y: 4, walk: true }]);
+    const both = paintWalk(opened, 2, 1, "block");
+    expect(both.walkOverrides).toEqual([
+      { x: 2, y: 1, walk: false },
+      { x: 4, y: 4, walk: true },
+    ]);
+    // Clearing the last one leaves a map that names none, as an untouched map.
+    const cleared = paintWalk(paintWalk(both, 2, 1, "clear"), 4, 4, "clear");
+    expect("walkOverrides" in cleared).toBe(false);
+    expect(JSON.stringify(cleared)).toBe(JSON.stringify(m));
+    expect(paintWalk(m, 4, 4, "clear")).toBe(m);
+    expect(paintWalk(m, 18, 4, "block")).toBe(m);
+    // The map given is never changed.
+    expect("walkOverrides" in m).toBe(false);
   });
 });

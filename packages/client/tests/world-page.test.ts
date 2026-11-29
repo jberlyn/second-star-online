@@ -417,4 +417,68 @@ describe("the plain-language World page", () => {
     expect(t.q<HTMLElement>('section[data-group="fog"]').dataset.used).toBe("true");
     t.q<HTMLButtonElement>('[data-action="world-save"]').click();
   });
+  test("the Walkability tool blocks, opens and clears tiles; undo walks it; the save sends only the forced tiles", () => {
+    const t = page();
+    t.open(blankMap(1000, 992));
+    const tool = t.q<HTMLSelectElement>("#world-tool");
+    tool.value = "walk";
+    tool.dispatchEvent(new Event("change"));
+    const brush = t.q<HTMLSelectElement>('[data-action="world-walk-brush"]');
+    // The brush replaces the tile and layer while the tool is on.
+    expect(brush.closest<HTMLElement>(".control-panel-field")?.hidden).toBe(false);
+    expect(
+      t.q<HTMLSelectElement>("#world-layer").closest<HTMLElement>(".control-panel-field")?.hidden,
+    ).toBe(true);
+    expect([...brush.options].map((o) => o.value)).toEqual(["block", "walk", "clear"]);
+    expect(t.q(".world-tool-help").textContent).toContain("boats, airships, spells and arrows");
+    const note = t.q<HTMLElement>(".world-walk-note");
+    expect(note.textContent).toContain("nothing is forced yet");
+    const pick = (b: string) => {
+      brush.value = b;
+      brush.dispatchEvent(new Event("change"));
+    };
+    pick("block");
+    t.press(3, 4);
+    pick("walk");
+    t.press(5, 2);
+    t.press(6, 2);
+    expect(note.textContent).toContain("1 tile forced blocked");
+    expect(note.textContent).toContain("2 forced walkable");
+    // The line under the map names a forced tile as such.
+    const c = t.q<HTMLCanvasElement>(".world-canvas");
+    c.dispatchEvent(new MouseEvent("pointermove", { clientX: 2 * 32 + 5, clientY: 3 * 32 + 5 }));
+    expect(
+      t
+        .qa("p")
+        .some(
+          (e) => e.textContent?.includes("Tile 3, 4") && e.textContent.includes("forced blocked"),
+        ),
+    ).toBe(true);
+    pick("clear");
+    t.press(6, 2);
+    t.q<HTMLButtonElement>('[data-action="world-undo"]').click();
+    t.q<HTMLButtonElement>('[data-action="world-save"]').click();
+    expect(t.saves.at(-1)?.map.walkOverrides).toEqual([
+      { x: 5, y: 2, walk: true },
+      { x: 6, y: 2, walk: true },
+      { x: 3, y: 4, walk: false },
+    ]);
+  });
+
+  test("a map opened with forced tiles keeps them through a save, and clearing them all saves none", () => {
+    const t = page();
+    t.open({ ...blankMap(1000, 992), walkOverrides: [{ x: 2, y: 2, walk: false }] });
+    const save = t.q<HTMLButtonElement>('[data-action="world-save"]');
+    expect(save.disabled).toBe(true);
+    const tool = t.q<HTMLSelectElement>("#world-tool");
+    tool.value = "walk";
+    tool.dispatchEvent(new Event("change"));
+    const brush = t.q<HTMLSelectElement>('[data-action="world-walk-brush"]');
+    brush.value = "clear";
+    brush.dispatchEvent(new Event("change"));
+    t.press(2, 2);
+    expect(save.disabled).toBe(false);
+    save.click();
+    expect(t.saves.at(-1)?.map.walkOverrides).toBeUndefined();
+  });
 });

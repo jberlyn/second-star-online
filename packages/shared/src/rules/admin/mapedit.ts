@@ -7,6 +7,7 @@
  */
 import { MAP_HEIGHT, MAP_WIDTH } from "../../constants.ts";
 import { TILE_DEFAULTS } from "../core/tiles.ts";
+import { type WalkBrush, walkOverrideAt, withWalkOverride } from "../core/walk.ts";
 import { type EditorMap, paint } from "./worldedit.ts";
 
 /** A layer index: 0-2 are layers 1-3, 3 is layer S. */
@@ -77,6 +78,24 @@ export function brush(
   y: number,
 ): EditorMap {
   return withLayer(map, layer, paint(map.layers[layer], kind, code, x, y));
+}
+
+/**
+ * The walkability brush on one tile: `block` or `walk` forces it, `clear` puts it back to its tile
+ * rule. Returns the same map when the tile already is so (a drag over it records nothing), and a
+ * map with no overrides left names none.
+ */
+export function paintWalk(map: EditorMap, x: number, y: number, kind: WalkBrush): EditorMap {
+  if (x < 1 || x > MAP_WIDTH || y < 1 || y > MAP_HEIGHT) {
+    return map;
+  }
+  const now = walkOverrideAt(map.walkOverrides, x, y);
+  if (kind === "clear" ? now === undefined : now?.walk === (kind === "walk")) {
+    return map;
+  }
+  const { walkOverrides: _was, ...rest } = map;
+  const next = withWalkOverride(map.walkOverrides, x, y, kind);
+  return next.length > 0 ? { ...rest, walkOverrides: next } : rest;
 }
 
 /** Flood fill: every tile joined to (x, y) by edges and holding its code takes `code`. */
