@@ -61,7 +61,7 @@ import {
 
 import { logActivity } from "../admin/activity.ts";
 import type { CasinoDeps } from "../casino/index.ts";
-import { closeBio } from "../monsters/npc.ts";
+import { closeBio, openBio } from "../monsters/npc.ts";
 import { makeEffects } from "../world/effects.ts";
 import { warp } from "../world/tick.ts";
 import type { Outgoing, Player, Room, World, WorldMap } from "../world/world.ts";
@@ -193,6 +193,24 @@ export function npcOpened(world: World, p: Player, out: Outgoing[], now: number)
     bio.msg = { ...bio.msg, quests };
   }
   return [...out, ...extra];
+}
+
+/**
+ * `npcReopen`: the Quest window, opened from an NPC's Bio window, closed. The Bio window comes back,
+ * drawn afresh with the NPC's quest list as it is now, when the window's session still stands (the
+ * same NPC in its slot on `p`'s map, `p` alive); otherwise the session ends and its windows close.
+ * The open NPC was kept while the Quest window showed, so accepting and turning in were checked
+ * against it all along.
+ */
+export function npcReopen(world: World, p: Player, now: number): Outgoing[] {
+  const npc = bioNpc(world, p);
+  const room = world.rooms.get(p.map.name);
+  if (!npc || !room || !p.bio) {
+    const held = p.bio !== null;
+    closeBio(p);
+    return held ? [{ to: p.id, msg: { t: "npcClosed" } }] : [];
+  }
+  return npcOpened(world, p, [openBio(room, p, p.bio.slot, npc)], now);
 }
 
 /**

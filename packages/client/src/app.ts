@@ -415,9 +415,33 @@ export function runApp(
   const classWin = createClassWindow(assets, windows, {
     promote: (code) => send({ t: "classPromote", code }),
   });
-  // Authored quests: a quest's text from an NPC, and the journal.
+  // Authored quests: a quest's text from an NPC, and the journal. The Quest window takes the place
+  // of the NPC's Bio window it was opened from (`bioHeld`: put away, its session still open at the
+  // server); closing it, or accepting, asks for that Bio window back, drawn afresh (`npcReopen`).
+  let bioHeld = false;
+  /** Accept was pressed: the accepted quest's list (`npcQuests`) closes the Quest window. */
+  let accepting = false;
+  /** The NPC's window is gone (a new map, the NPC changed): nothing comes back. */
+  const dropHeldBio = () => {
+    accepting = false;
+    if (bioHeld) {
+      bioHeld = false;
+      model.keyLock = false;
+      send({ t: "npcClose" });
+    }
+  };
   const questWin = createQuestWindow(assets, windows, {
-    accept: (quest) => send({ t: "questAccept", quest }),
+    accept: (quest) => {
+      accepting = true;
+      send({ t: "questAccept", quest });
+    },
+    closed: () => {
+      accepting = false;
+      if (bioHeld) {
+        bioHeld = false;
+        send({ t: "npcReopen" });
+      }
+    },
     turnIn: (quest, choice, picked) =>
       send({
         t: "questTurnIn",
@@ -1775,6 +1799,7 @@ export function runApp(
         closeCasinoOnMapChange(prevMap, msg.map.name, { slots, blackjack, checkers });
         // A new map (a quest's journey) leaves the NPC behind: its window and its quest close.
         if (prevMap !== undefined && prevMap !== msg.map.name) {
+          dropHeldBio();
           questWin.window.close();
           if (bio.window.isOpen) {
             bio.window.close();
@@ -1875,10 +1900,18 @@ export function runApp(
         classWin.show(msg.view);
         return;
       case "questText":
+        // The Quest window takes the Bio window's place.
+        if (bio.hold()) {
+          bioHeld = true;
+        }
         questWin.show(msg);
         return;
       case "npcQuests":
         bio.setQuests(msg.quests);
+        // Accepted: back to the NPC's window, which lists the quest as it now stands.
+        if (accepting && bioHeld) {
+          questWin.window.close();
+        }
         return;
       case "journal":
         journal.show(msg);
@@ -2111,6 +2144,8 @@ export function runApp(
       case "npcClosed":
         // An NPC editor save changed this NPC: its windows close, so the edit applies at once.
         shop.close();
+        dropHeldBio();
+        questWin.window.close();
         bio.window.close();
         model.keyLock = false;
         model.storageOpen = false;
@@ -2338,6 +2373,8 @@ export function runApp(
     slots.show(false);
     blackjack.close();
     checkers.reset();
+    bioHeld = false;
+    accepting = false;
     bio.window.close();
     questWin.window.close();
     journal.window.close();

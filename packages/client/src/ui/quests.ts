@@ -167,6 +167,8 @@ export interface QuestWindowActions {
   accept(id: string): void;
   /** `picked` is the chosen reward's words as shown, so a changed list is refused. */
   turnIn(id: string, choice: number | null, picked: string | null): void;
+  /** The window closed, any way (its ×, Close, or by the game). */
+  closed?(): void;
 }
 
 export interface QuestWindow {
@@ -207,6 +209,7 @@ export function createQuestWindow(
     body: stage,
     onClose: () => {
       shown = null;
+      act.closed?.();
     },
   });
 

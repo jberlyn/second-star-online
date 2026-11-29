@@ -39,6 +39,7 @@ import {
   journalOut,
   journalTick,
   npcOpened,
+  npcReopen,
   type QuestDeps,
   questAbandon,
   questAccept,
@@ -170,6 +171,47 @@ describe("the Bio window and accepting", () => {
     expect(out.some((o) => o.msg.t === "bio")).toBe(true);
     expect(chat(out)).toEqual(["Slime Cull: spoke to Kanta."]);
     expect(s.ann.quests.active[0]?.counts).toEqual({ kanta: 1 });
+  });
+});
+
+describe("the Quest window closing back to the Bio window", () => {
+  test("while the Quest window shows, its NPC stays open: accepting holds, and closing brings the Bio back afresh", () => {
+    const s = scene();
+    s.open(s.ann, 1);
+    questOpen(s.world, s.ann, "slime-cull", T0);
+    // The client put the Bio window away for the Quest window; the server still has Jim open.
+    expect(chat(questAccept(s.world, s.ann, "slime-cull", s.deps()))).toEqual([
+      "Quest accepted: Slime Cull.",
+    ]);
+    const back = npcReopen(s.world, s.ann, T0);
+    expect(back.map((o) => o.msg.t)).toEqual(["bio"]);
+    // Drawn afresh: Slime Cull, in hand and turned in to Missie, is no longer on Jim's list.
+    expect(back[0]?.msg).toMatchObject({ t: "bio", name: "Jim" });
+    expect(back[0]?.msg).not.toHaveProperty("quests");
+    expect(s.ann.bio).toEqual({ slot: 1, npc: "Jim" });
+    expect(s.ann.keyLock).toBe(true);
+  });
+
+  test("the NPC gone from its slot: nothing comes back, the session ends and accepting is refused", () => {
+    const s = scene();
+    s.open(s.ann, 1);
+    const slot = s.map.slots[0];
+    if (slot) {
+      slot.live = null;
+    }
+    expect(npcReopen(s.world, s.ann, T0).map((o) => o.msg.t)).toEqual(["npcClosed"]);
+    expect(s.ann.bio).toBeNull();
+    expect(s.ann.keyLock).toBe(false);
+    expect(chat(questAccept(s.world, s.ann, "slime-cull", s.deps()))).toEqual([
+      "That quest is not offered to you here.",
+    ]);
+  });
+
+  test("no Bio window open: nothing happens, and none opens", () => {
+    const s = scene();
+    expect(npcReopen(s.world, s.ann, T0)).toEqual([]);
+    expect(s.ann.bio).toBeNull();
+    expect(s.ann.keyLock).toBe(false);
   });
 });
 

@@ -440,6 +440,7 @@ import {
   bioRefresh,
   journalOut,
   npcOpened,
+  npcReopen,
   type QuestDeps,
   questAbandon,
   questAccept,
@@ -4369,6 +4370,9 @@ export function createGame(deps: GameDeps): Game {
         }
         case "npcClose":
           closeBio(p);
+          return;
+        case "npcReopen":
+          deliver(npcReopen(world, p, nowMs()));
           return;
         // Authored quests: the server checks each against the open Bio window and its own rules.
         case "questOpen":

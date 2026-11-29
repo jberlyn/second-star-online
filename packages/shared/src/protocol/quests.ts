@@ -13,6 +13,12 @@ const questId = z.string().min(1).max(60);
 /** A quest in the open Bio window's list, picked: the server answers with its `questText`. */
 export const questOpenSchema = z.strictObject({ t: z.literal("questOpen"), quest: questId });
 
+/**
+ * The Quest window closed: the Bio window it was opened from comes back (`bio`) while that NPC is
+ * still there, or the NPC's windows close (`npcClosed`).
+ */
+export const npcReopenSchema = z.strictObject({ t: z.literal("npcReopen") });
+
 /** Accept on a quest's text: the NPC must be the giver, and the quest still available. */
 export const questAcceptSchema = z.strictObject({ t: z.literal("questAccept"), quest: questId });
 

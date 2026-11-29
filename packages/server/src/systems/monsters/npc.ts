@@ -176,26 +176,30 @@ export function clickNpc(room: Room, p: Player, slotNo: number, rng: Rng): NpcOu
   if ((!data || !hasBio(data)) && !questNpc) {
     return none;
   }
-  p.bio = { slot: slotNo, npc: m.name };
-  const level = shownMonsterLevel(m.name);
+  return { out: [openBio(room, p, slotNo, m.name)], slotsChanged: false };
+}
+
+/**
+ * The Bio window of NPC `npc` standing in slot `slotNo`, opened for `p`: its window's session
+ * starts (the open NPC, which accepting and turning in check) and it holds the keys.
+ */
+export function openBio(room: Room, p: Player, slotNo: number, npc: string): Outgoing {
+  const data = npcData(room.npcs, npc);
+  p.bio = { slot: slotNo, npc };
+  const level = shownMonsterLevel(npc);
   p.keyLock = true;
   return {
-    out: [
-      {
-        to: p.id,
-        msg: {
-          t: "bio",
-          name: m.name,
-          ...(level === undefined ? {} : { level }),
-          bio: [...(data?.bio ?? [])],
-          profile: [...(data?.profile ?? [])],
-          buy: (data?.sells.length ?? 0) > 0,
-          sell: (data?.buys.length ?? 0) > 0,
-          train: (data?.trains.length ?? 0) > 0,
-        },
-      },
-    ],
-    slotsChanged: false,
+    to: p.id,
+    msg: {
+      t: "bio",
+      name: npc,
+      ...(level === undefined ? {} : { level }),
+      bio: [...(data?.bio ?? [])],
+      profile: [...(data?.profile ?? [])],
+      buy: (data?.sells.length ?? 0) > 0,
+      sell: (data?.buys.length ?? 0) > 0,
+      train: (data?.trains.length ?? 0) > 0,
+    },
   };
 }
 

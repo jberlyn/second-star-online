@@ -178,6 +178,7 @@ import {
 import {
   journalCloseSchema,
   journalOpenSchema,
+  npcReopenSchema,
   type QuestServerMsg,
   questAcceptSchema,
   questGiveUpSchema,
@@ -347,6 +348,7 @@ export const inGameSchema = z.discriminatedUnion("t", [
   ignoreRemoveSchema,
   whoOpenSchema,
   questOpenSchema,
+  npcReopenSchema,
   questAcceptSchema,
   questTurnInSchema,
   questGiveUpSchema,

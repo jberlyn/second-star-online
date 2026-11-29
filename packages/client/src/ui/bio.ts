@@ -17,7 +17,9 @@
  *
  * Authored quests (SSO's own): the quests the NPC lists for you (to accept, in progress, or to turn
  * in), each with its marker, head the profile field, which scrolls under them; picking one opens
- * its text in the Quest window.
+ * its text in the Quest window, which takes the Bio window's place (`hold`: it closes without ending
+ * the NPC's session, so the server keeps the NPC open while the quest shows) until it closes and the
+ * Bio window comes back.
  *
  * A player's bio (sprites 4-7): the bio field holds the lines (its box type is `adjust`, so it
  * grows with them, an assumption: 1.6's files do not say), Buy and Sell are hidden, the medal
@@ -65,6 +67,11 @@ export interface BioWindow {
     train: boolean;
     quests?: readonly NpcQuestView[];
   }): void;
+  /**
+   * Puts the NPC's window away for the Quest window: it closes without `closed`, so its session
+   * (and the key lock) carries on. False when no NPC's window was up.
+   */
+  hold(): boolean;
   /** The NPC's quest list after a change (an accept, a turn-in), while its window is up. */
   setQuests(quests: readonly NpcQuestView[]): void;
   showPlayer(v: PlayerBio): void;
@@ -216,6 +223,13 @@ export function createBioWindow(a: Assets, layer: WindowLayer, act: BioActions):
       sell.hidden = !v.sell;
       train.hidden = !v.train;
       win.open();
+    },
+    hold() {
+      if (mode !== "npc" || !win.isOpen) {
+        return false;
+      }
+      closeByScript();
+      return true;
     },
     setQuests(quests) {
       if (mode === "npc" && win.isOpen) {
