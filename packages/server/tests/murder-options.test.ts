@@ -187,6 +187,27 @@ describe("murderers glow red (murder.glow)", () => {
     expect(murdererEvents(s.run(1), "Ann")).toEqual([{ e: "murderer", id: "Bob", on: false }]);
     expect(playerView(s.bob).murderer).toBeUndefined();
   });
+
+  test("a murderer logging in glows from the snapshot: no repeat on the first tick, and a pardon before it is sent", () => {
+    withMurder({ glow: true });
+    const login = () => {
+      const map = testMap("x5y5");
+      const s = setup([map]);
+      const ann = player("Ann", map, 6, 5);
+      s.join(ann);
+      const bob = player("Bob", map, 5, 5);
+      bob.char.wanted = true;
+      s.join(bob);
+      return { ...s, bob };
+    };
+    // The arrival showed the glow already: the first tick repeats nothing.
+    const s = login();
+    expect(murdererEvents(s.run(1), "Ann")).toEqual([]);
+    // Pardoned before any tick ran: the glow-off still goes out.
+    const t = login();
+    pardon(t.bob, "Staff");
+    expect(murdererEvents(t.run(1), "Ann")).toEqual([{ e: "murderer", id: "Bob", on: false }]);
+  });
 });
 
 describe("player kills are counted (murder.pvpKills)", () => {

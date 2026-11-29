@@ -1441,6 +1441,13 @@ export function enterRoom(world: World, p: Player): Outgoing[] {
   // The map change ends any craft (below), so the new map sees the player arrive not crafting; the
   // old map saw them leave.
   p.craft.shown = false;
+  // The arrival (`enter`, the snapshot) shows the red glow as it is now; the tick tells the map only
+  // of a change from here (`murdererShownChange`).
+  if (glowsRed(p)) {
+    p.murdererShown = true;
+  } else {
+    delete p.murdererShown;
+  }
   for (const other of room.players) {
     out.push({
       to: other.id,
