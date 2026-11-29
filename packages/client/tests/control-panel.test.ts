@@ -131,46 +131,29 @@ describe("the Control Panel shell", () => {
   });
 
   test("the header's tools call the menu's actions; rooms list Admin Chat only for its holders", () => {
-    const { q, calls, setPerms } = panelWith(["settings"]);
-    for (const a of [
-      "control-panel-friends",
-      "control-panel-who",
-      "control-panel-im",
-      "control-panel-player-settings",
-    ]) {
-      click(q(`[data-action="${a}"]`));
+    const { controlPanel, calls, setPerms } = panelWith(["settings"]);
+    for (const label of ["Friends", "Who's Online", "Send IM", "Player Settings"]) {
+      menuClick(controlPanel.el, "Game", label);
     }
     expect(calls).toEqual(["openFriends", "openWho", "sendIm", "playerSettings"]);
-    const rooms = q<HTMLSelectElement>(".control-panel-rooms");
-    const options = () =>
-      [...(rooms?.options ?? [])].filter((o) => !o.disabled).map((o) => o.textContent);
-    expect(options()).not.toContain("Admin Chat");
+    expect(menuTexts(controlPanel.el, "Chat")).not.toContain("Admin Chat");
     setPerms(["settings", "adminChat"]);
-    expect(options()).toContain("Admin Chat");
-    if (rooms) {
-      rooms.value = "admin";
-      rooms.dispatchEvent(new Event("change"));
-    }
+    expect(menuTexts(controlPanel.el, "Chat")).toContain("Admin Chat");
+    menuClick(controlPanel.el, "Chat", "Admin Chat");
     expect(calls.at(-1)).toBe("enterRoom:admin");
-    expect(rooms?.value).toBe("");
-    click(q(".control-panel-to-title"));
-    click(q(".control-panel-return"));
+    menuClick(controlPanel.el, "Game", "Return To Title Screen");
+    menuClick(controlPanel.el, "Game", "Return to Game");
     expect(calls.slice(-2)).toEqual(["returnToTitle", "returnToGame"]);
   });
 
-  test("IMs that come while the Control Panel is open are counted on Send IM until it is clicked", () => {
-    const { q, controlPanel } = panelWith(["settings"]);
-    const badge = q(".control-panel-badge");
-    expect(badge?.hidden).toBe(true);
+  test("IMs received in the Control Panel are counted until Send IM is clicked", () => {
+    const { controlPanel } = panelWith(["settings"]);
+    expect(titles(controlPanel.el)).toEqual(["Game", "Chat"]);
     controlPanel.noteIm();
     controlPanel.noteIm();
-    expect(badge?.hidden).toBe(false);
-    expect(badge?.textContent).toBe("2");
-    expect(q('[data-action="control-panel-im"]')?.getAttribute("aria-label")).toBe(
-      "Send IM, 2 new",
-    );
-    click(q('[data-action="control-panel-im"]'));
-    expect(badge?.hidden).toBe(true);
+    expect(titles(controlPanel.el)).toEqual(["Game (2 new IMs)", "Chat"]);
+    menuClick(controlPanel.el, "Game (2 new IMs)", "Send IM");
+    expect(titles(controlPanel.el)).toEqual(["Game", "Chat"]);
   });
 
   test("unsaved changes ask before Return to Game, another page or a classic tool", async () => {
@@ -179,7 +162,7 @@ describe("the Control Panel shell", () => {
       ["settings", "activityLog", "contentEditor"],
       changes,
     );
-    click(q(".control-panel-return"));
+    menuClick(controlPanel.el, "Game", "Return to Game");
     const box = q(".control-panel-confirm-box");
     expect(box?.getAttribute("role")).toBe("alertdialog");
     expect(box?.textContent).toContain(
@@ -520,18 +503,18 @@ describe("switching between the game and the Control Panel", () => {
     admin.app.stop();
   });
 
-  test("the Control Panel replaces the game and its menu bar; Return to Game brings the game back", () => {
+  test("the Control Panel uses its own classic menus; Return to Game brings the game back", () => {
     const { root, c, app } = start([...PERMISSIONS]);
     menuClick(root, "Admin", "Control Panel");
     expect(c.sent.at(-1)).toEqual({ t: "controlPanelOpen" });
     c.onMessage({ t: "controlPanel" });
     expect(root.querySelector(".control-panel")?.isConnected).toBe(true);
-    expect(root.querySelector(".menu-bar")).toBeNull();
+    expect(titles(root)).toEqual(["Game", "Chat"]);
     expect(root.querySelector("canvas")).toBeNull();
     // Opening it again from the server changes nothing.
     c.onMessage({ t: "controlPanel" });
     expect(c.sent.filter((m) => m.t === "settingsOpen")).toHaveLength(1);
-    click(root.querySelector(".control-panel-return"));
+    menuClick(root, "Game", "Return to Game");
     expect(c.sent.at(-1)).toEqual({ t: "editClose" });
     c.onMessage({ t: "editor", editing: false });
     c.onMessage(SNAPSHOT);
@@ -543,14 +526,14 @@ describe("switching between the game and the Control Panel", () => {
   test("floating windows open over the Control Panel at their own size, and IMs are counted", () => {
     const { root, c, app } = start([...PERMISSIONS]);
     c.onMessage({ t: "controlPanel" });
-    click(root.querySelector('[data-action="control-panel-who"]'));
+    menuClick(root, "Game", "Who's Online");
     expect(c.sent.at(-1)).toEqual({ t: "whoOpen" });
     c.onMessage({ t: "who", names: ["Ann"] });
     const who = root.querySelector<HTMLElement>(".window-who");
     expect(who?.hidden).toBe(false);
     expect(who?.style.transform).toBe("scale(1)");
     c.onMessage({ t: "im", from: "Ann", text: "hi", away: false });
-    expect(root.querySelector(".control-panel-badge")?.textContent).toBe("1");
+    expect(titles(root)).toContain("Game (1 new IM)");
     app.stop();
   });
 
@@ -591,7 +574,7 @@ describe("switching between the game and the Control Panel", () => {
       field.value = "1m";
       field.dispatchEvent(new Event("input"));
     }
-    click(root.querySelector(".control-panel-return"));
+    menuClick(root, "Game", "Return to Game");
     click(root.querySelector('[data-action="control-panel-confirm-ok"]'));
     return Promise.resolve().then(() => {
       expect(c.sent.at(-1)).toEqual({ t: "editClose" });

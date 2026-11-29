@@ -2,7 +2,7 @@
  * The menu bar widget: a strip of titles with drop-down menus, drawn in Windows
  * classic grey above the 800×600 stage. DOM only, with no game knowledge: `gamemenu.ts` says
  * what the menus hold. An open menu has an invisible full-screen catcher behind it, so a click
- * outside only closes it (as Windows does). No keyboard access (the game uses the keys).
+ * outside only closes it (as Windows does). The game keeps keyboard focus in chat.
  */
 import { action } from "./action.ts";
 
@@ -10,6 +10,7 @@ export type MenuItem =
   | {
       kind: "item";
       label: string;
+      actionId?: string;
       /** False leaves the item out of the open menu (Admin Chat, without `adminChat`). */
       visible?(): boolean;
       enabled?(): boolean;
@@ -24,6 +25,7 @@ export type MenuItem =
 
 export interface Menu {
   title: string;
+  caption?(): string;
   /** False hides the title (Admin, with no admin tool). */
   visible?(): boolean;
   items: MenuItem[];
@@ -43,9 +45,10 @@ export interface MenuBar {
 export const MENU_BAR_H = 20;
 const BAR_W = 800;
 
-export function createMenuBar(menus: readonly Menu[]): MenuBar {
+export function createMenuBar(menus: readonly Menu[], { fluid = false } = {}): MenuBar {
   const holder = document.createElement("div");
   holder.className = "menu-bar-holder";
+  holder.classList.toggle("menu-bar-fluid", fluid);
   const catcher = action(document.createElement("div"), "menu-dismiss");
   catcher.className = "menu-catcher";
   catcher.hidden = true;
@@ -102,10 +105,11 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
       const checked = it.checked ? it.checked() : null;
       const b = action(
         document.createElement("button"),
-        `menu-item-${it.label
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")}`,
+        it.actionId ??
+          `menu-item-${it.label
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")}`,
       );
       b.type = "button";
       b.className = "menu-item";
@@ -131,12 +135,20 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
           return;
         }
         close();
+        if (fluid) {
+          t.focus();
+        }
         it.run();
       });
       d.append(b);
     }
     drop = d;
-    bar.append(d);
+    if (fluid) {
+      t.after(d);
+      t.focus();
+    } else {
+      bar.append(d);
+    }
   };
 
   for (const m of menus) {
@@ -149,13 +161,13 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
     );
     t.type = "button";
     t.className = "menu-title";
-    t.textContent = m.title;
+    t.textContent = m.caption?.() ?? m.title;
     t.setAttribute("role", "menuitem");
     t.setAttribute("aria-haspopup", "true");
     t.setAttribute("aria-expanded", "false");
     t.addEventListener("click", () => (open === m ? close() : openMenu(m)));
-    t.addEventListener("pointerenter", () => {
-      if (open && open !== m) {
+    t.addEventListener("pointerenter", (e) => {
+      if (open && open !== m && (!fluid || e.pointerType !== "touch")) {
         openMenu(m);
       }
     });
@@ -164,7 +176,9 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
   }
 
   // Keep the chat field's focus when the bar is clicked.
-  bar.addEventListener("pointerdown", (e) => e.preventDefault());
+  if (!fluid) {
+    bar.addEventListener("pointerdown", (e) => e.preventDefault());
+  }
   catcher.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -173,10 +187,22 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
   const onKey = (e: KeyboardEvent) => {
     if (open && e.key === "Escape") {
       e.preventDefault();
+      const title = titles.get(open);
       close();
+      if (fluid) {
+        title?.focus();
+      }
     }
   };
-  window.addEventListener("keydown", onKey);
+  const keyTarget = fluid ? bar : window;
+  keyTarget.addEventListener("keydown", onKey as EventListener);
+  if (fluid) {
+    bar.addEventListener("focusout", (e) => {
+      if (e.relatedTarget && !holder.contains(e.relatedTarget as Node)) {
+        close();
+      }
+    });
+  }
 
   const refresh = () => {
     for (const m of menus) {
@@ -184,13 +210,20 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
       const vis = m.visible ? m.visible() : true;
       if (t) {
         t.hidden = !vis;
+        t.textContent = m.caption?.() ?? m.title;
       }
       if (!vis && open === m) {
         close();
       }
     }
+    if (open && drop) {
+      drop.style.left = `${titles.get(open)?.offsetLeft ?? 0}px`;
+    }
   };
   const setScale = (s: number) => {
+    if (fluid) {
+      return;
+    }
     holder.style.width = `${BAR_W * s}px`;
     holder.style.height = `${MENU_BAR_H * s}px`;
     bar.style.transform = `scale(${s})`;
@@ -206,6 +239,6 @@ export function createMenuBar(menus: readonly Menu[]): MenuBar {
     get openTitle() {
       return open ? open.title : null;
     },
-    dispose: () => window.removeEventListener("keydown", onKey),
+    dispose: () => keyTarget.removeEventListener("keydown", onKey as EventListener),
   };
 }

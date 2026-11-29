@@ -5125,183 +5125,39 @@
     "errors": []
   },
   {
-    "action": "control-panel-return",
-    "tag": "BUTTON",
-    "events": ["click"],
-    "hidden": false,
+    "action": "menu-dismiss",
+    "tag": "DIV",
+    "events": ["pointerdown"],
+    "hidden": true,
     "changed": false,
-    "calls": [
-      {
-        "action": "returnToGame",
-        "args": []
-      }
-    ],
+    "calls": [],
     "errors": []
   },
   {
-    "action": "control-panel-friends",
-    "tag": "BUTTON",
-    "events": ["click"],
-    "hidden": false,
-    "changed": false,
-    "calls": [
-      {
-        "action": "openFriends",
-        "args": [
-          {
-            "NONE": 0,
-            "CAPTURING_PHASE": 1,
-            "AT_TARGET": 2,
-            "BUBBLING_PHASE": 3,
-            "detail": 0,
-            "layerX": 0,
-            "layerY": 0,
-            "pageX": 0,
-            "pageY": 0,
-            "view": null,
-            "altKey": false,
-            "button": 0,
-            "buttons": 0,
-            "clientX": 0,
-            "clientY": 0,
-            "ctrlKey": false,
-            "metaKey": false,
-            "movementX": 0,
-            "movementY": 0,
-            "offsetX": 0,
-            "offsetY": 0,
-            "region": "",
-            "relatedTarget": null,
-            "screenX": 0,
-            "screenY": 0,
-            "shiftKey": false
-          }
-        ]
-      }
-    ],
-    "errors": []
-  },
-  {
-    "action": "control-panel-who",
-    "tag": "BUTTON",
-    "events": ["click"],
-    "hidden": false,
-    "changed": false,
-    "calls": [
-      {
-        "action": "openWho",
-        "args": [
-          {
-            "NONE": 0,
-            "CAPTURING_PHASE": 1,
-            "AT_TARGET": 2,
-            "BUBBLING_PHASE": 3,
-            "detail": 0,
-            "layerX": 0,
-            "layerY": 0,
-            "pageX": 0,
-            "pageY": 0,
-            "view": null,
-            "altKey": false,
-            "button": 0,
-            "buttons": 0,
-            "clientX": 0,
-            "clientY": 0,
-            "ctrlKey": false,
-            "metaKey": false,
-            "movementX": 0,
-            "movementY": 0,
-            "offsetX": 0,
-            "offsetY": 0,
-            "region": "",
-            "relatedTarget": null,
-            "screenX": 0,
-            "screenY": 0,
-            "shiftKey": false
-          }
-        ]
-      }
-    ],
-    "errors": []
-  },
-  {
-    "action": "control-panel-im",
-    "tag": "BUTTON",
-    "events": ["click"],
-    "hidden": false,
-    "changed": false,
-    "calls": [
-      {
-        "action": "sendIm",
-        "args": []
-      }
-    ],
-    "errors": []
-  },
-  {
-    "action": "control-panel-room",
-    "tag": "SELECT",
-    "events": [],
+    "action": "menu-focus",
+    "tag": "DIV",
+    "events": ["keydown"],
     "hidden": false,
     "changed": false,
     "calls": [],
     "errors": []
   },
   {
-    "action": "control-panel-player-settings",
+    "action": "menu-open-game",
     "tag": "BUTTON",
-    "events": ["click"],
+    "events": ["click", "pointerenter"],
     "hidden": false,
-    "changed": false,
-    "calls": [
-      {
-        "action": "playerSettings",
-        "args": [
-          {
-            "NONE": 0,
-            "CAPTURING_PHASE": 1,
-            "AT_TARGET": 2,
-            "BUBBLING_PHASE": 3,
-            "detail": 0,
-            "layerX": 0,
-            "layerY": 0,
-            "pageX": 0,
-            "pageY": 0,
-            "view": null,
-            "altKey": false,
-            "button": 0,
-            "buttons": 0,
-            "clientX": 0,
-            "clientY": 0,
-            "ctrlKey": false,
-            "metaKey": false,
-            "movementX": 0,
-            "movementY": 0,
-            "offsetX": 0,
-            "offsetY": 0,
-            "region": "",
-            "relatedTarget": null,
-            "screenX": 0,
-            "screenY": 0,
-            "shiftKey": false
-          }
-        ]
-      }
-    ],
+    "changed": true,
+    "calls": [],
     "errors": []
   },
   {
-    "action": "control-panel-title",
+    "action": "menu-open-chat",
     "tag": "BUTTON",
-    "events": ["click"],
+    "events": ["click", "pointerenter"],
     "hidden": false,
-    "changed": false,
-    "calls": [
-      {
-        "action": "returnToTitle",
-        "args": []
-      }
-    ],
+    "changed": true,
+    "calls": [],
     "errors": []
   },
   {

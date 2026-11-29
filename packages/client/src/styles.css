@@ -796,26 +796,18 @@ body {
   touch-action: auto;
 }
 .control-panel-header {
+  position: relative;
+  z-index: 5;
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 8px 16px;
   background: var(--ui-wood-2);
   border-bottom: 1px solid var(--ui-line-strong);
 }
 .control-panel-brand {
+  display: block;
+  padding: 4px 8px;
   font-size: 15px;
   font-weight: 600;
   color: #fff;
-}
-.control-panel-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
 }
 .control-panel-btn {
   display: inline-flex;
@@ -834,7 +826,6 @@ body {
 }
 .control-panel-btn:focus-visible,
 .control-panel-link:focus-visible,
-.control-panel-rooms:focus-visible,
 .control-panel-row-open:focus-visible {
   outline: 2px solid var(--ui-purple-light);
   outline-offset: 1px;
@@ -855,27 +846,6 @@ body {
 }
 .control-panel-btn-danger:hover {
   background: #ffa59d;
-}
-.control-panel-badge {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: #f0b429;
-  color: var(--ui-wood-1);
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-}
-.control-panel-badge[hidden] {
-  display: none;
-}
-.control-panel-rooms {
-  padding: 5px 8px;
-  font: inherit;
-  color: #eee;
-  background: var(--ui-wood-4);
-  border: 1px solid var(--ui-trim);
-  border-radius: 4px;
 }
 .control-panel-notice {
   flex: none;
@@ -2605,9 +2575,6 @@ body {
     border-right: 0;
     border-bottom: 1px solid var(--ui-line-strong);
   }
-  .control-panel-tools {
-    margin-left: 0;
-  }
   /* Server Settings was laid out for a 720px window: on a phone its page list runs across the
      top and each setting's control goes under its label. */
   .control-panel .settings {
@@ -2903,8 +2870,7 @@ body {
   box-shadow: 2px 0 0 var(--ui-purple-light) inset;
 }
 .control-panel-btn,
-.settings-btn,
-.control-panel-rooms {
+.settings-btn {
   background: var(--ui-wood-4);
   border-color: var(--ui-trim-dark);
   color: var(--ui-text);
@@ -2950,9 +2916,6 @@ body {
   background: var(--ui-wood-2);
   color: var(--ui-trim-light);
   border-bottom: 1px solid var(--ui-trim-dark);
-}
-.control-panel-badge {
-  color: #1c0400;
 }
 .control-panel ::selection,
 .settings ::selection {
@@ -3778,6 +3741,14 @@ body {
   color: #000;
   transform-origin: 0 0;
   image-rendering: auto;
+}
+.menu-bar-fluid .menu-bar {
+  position: relative;
+  width: 100%;
+}
+.menu-bar-fluid :is(.menu-title, .menu-item):focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -2px;
 }
 .menu-title {
   font: inherit;

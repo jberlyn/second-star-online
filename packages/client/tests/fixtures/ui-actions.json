@@ -244,32 +244,7 @@
     "hidden": 0,
     "disabled": 0
   },
-  "control-panel-friends": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
-  "control-panel-im": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
   "control-panel-page": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
-  "control-panel-player-settings": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
-  "control-panel-return": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
-  "control-panel-room": {
     "count": 1,
     "hidden": 0,
     "disabled": 0
@@ -279,17 +254,7 @@
     "hidden": 0,
     "disabled": 0
   },
-  "control-panel-title": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
   "control-panel-tool-link": {
-    "count": 1,
-    "hidden": 0,
-    "disabled": 0
-  },
-  "control-panel-who": {
     "count": 1,
     "hidden": 0,
     "disabled": 0
@@ -1275,12 +1240,12 @@
     "disabled": 0
   },
   "menu-dismiss": {
-    "count": 1,
-    "hidden": 1,
+    "count": 2,
+    "hidden": 2,
     "disabled": 0
   },
   "menu-focus": {
-    "count": 1,
+    "count": 2,
     "hidden": 0,
     "disabled": 0
   },
@@ -1290,12 +1255,12 @@
     "disabled": 0
   },
   "menu-open-chat": {
-    "count": 1,
+    "count": 2,
     "hidden": 1,
     "disabled": 0
   },
   "menu-open-game": {
-    "count": 1,
+    "count": 2,
     "hidden": 0,
     "disabled": 0
   },

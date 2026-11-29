@@ -4,10 +4,8 @@
  * plain SSO page, not original art, and its pages replace the floating admin windows over time.
  *
  * - While it is open the admin is online but off the map, as in the World Editor (the server's
- *   `openControlPanel`). The classic menu bar belongs to the game's 800×600 frame and is not shown.
- * - The header: Return to Game (always shown, the main button), the out-of-world tools that work
- *   over the Control Panel as floating windows (Friends, Who's Online, Send IM with a count of IMs that
- *   came while here, the chat rooms and Player Settings), and Return To Title Screen.
+ *   `openControlPanel`).
+ * - The header uses the classic Game and Chat menus for the tools available here.
  * - The sidebar: the admin pages your role may use, grouped, then the classic editors (they leave
  *   the Control Panel for their own screens without putting you back on the map). Groups keep the
  *   order their first page is listed in; the entries under each are in A–Z order.
@@ -16,8 +14,9 @@
 import type { Permission } from "@secondstaronline/shared";
 
 import { action } from "./action.ts";
-import { confirmBox, panelButton } from "./control-panel-kit.ts";
+import { confirmBox } from "./control-panel-kit.ts";
 import type { Room } from "./gamemenu.ts";
+import { createMenuBar, type MenuItem } from "./menubar.ts";
 
 /** One admin page. */
 export interface PanelPage {
@@ -117,75 +116,54 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
   const brand = document.createElement("span");
   brand.className = "control-panel-brand";
   brand.textContent = "Control Panel";
-  const back = panelButton(
-    "control-panel-return",
-    "Return to Game",
-    () => guard(actions.returnToGame, "return to the game"),
-    "primary",
-  );
-  back.classList.add("control-panel-return");
-
-  const tools = document.createElement("nav");
-  tools.className = "control-panel-tools";
-  tools.setAttribute("aria-label", "Tools");
-  const tool = (id: string, label: string, run: () => void) => {
-    const b = panelButton(id, label, run);
-    b.classList.add("control-panel-tool");
-    return b;
-  };
   let unread = 0;
-  const imCount = document.createElement("span");
-  imCount.className = "control-panel-badge";
-  imCount.hidden = true;
-  const im = tool("control-panel-im", "Send IM", () => {
-    setUnread(0);
-    actions.sendIm();
+  const item = (
+    id: string,
+    label: string,
+    run: () => void,
+  ): Extract<MenuItem, { kind: "item" }> => ({
+    kind: "item",
+    actionId: `control-panel-${id}`,
+    label,
+    run,
   });
-  im.append(imCount);
-  const setUnread = (n: number) => {
-    unread = n;
-    imCount.textContent = String(n);
-    imCount.hidden = n === 0;
-    im.setAttribute("aria-label", n === 0 ? "Send IM" : `Send IM, ${n} new`);
-  };
-  const rooms = action(document.createElement("select"), "control-panel-room");
-  rooms.className = "control-panel-rooms";
-  rooms.setAttribute("aria-label", "Enter a chat room");
-  rooms.addEventListener("change", () => {
-    const r = ROOMS.find((x) => x.room === rooms.value);
-    rooms.value = "";
-    if (r) {
-      actions.enterRoom(r.room);
-    }
-  });
-  const fillRooms = () => {
-    const first = document.createElement("option");
-    first.value = "";
-    first.textContent = "Chat rooms";
-    first.disabled = true;
-    rooms.replaceChildren(
-      first,
-      ...ROOMS.filter((r) => r.room !== "admin" || opts.can("adminChat")).map((r) => {
-        const o = document.createElement("option");
-        o.value = r.room;
-        o.textContent = r.label;
-        return o;
-      }),
-    );
-    rooms.value = "";
-  };
-  tools.append(
-    tool("control-panel-friends", "Friends", actions.openFriends),
-    tool("control-panel-who", "Who's Online", actions.openWho),
-    im,
-    rooms,
-    tool("control-panel-player-settings", "Player Settings", actions.playerSettings),
+  const menu = createMenuBar(
+    [
+      {
+        title: "Game",
+        caption: () => (unread ? `Game (${unread} new IM${unread === 1 ? "" : "s"})` : "Game"),
+        items: [
+          item("return", "Return to Game", () => guard(actions.returnToGame, "return to the game")),
+          { kind: "sep" },
+          item("friends", "Friends", actions.openFriends),
+          item("who", "Who's Online", actions.openWho),
+          item("im", "Send IM", () => {
+            unread = 0;
+            menu.refresh();
+            actions.sendIm();
+          }),
+          { kind: "sep" },
+          item("player-settings", "Player Settings", actions.playerSettings),
+          item("title", "Return To Title Screen", () =>
+            guard(actions.returnToTitle, "return to the title screen"),
+          ),
+        ],
+      },
+      {
+        title: "Chat",
+        items: ROOMS.map(({ room, label }) => ({
+          ...item(
+            `room-${room.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+            label,
+            () => actions.enterRoom(room),
+          ),
+          visible: () => room !== "admin" || opts.can("adminChat"),
+        })),
+      },
+    ],
+    { fluid: true },
   );
-  const title = panelButton("control-panel-title", "Return To Title Screen", () =>
-    guard(actions.returnToTitle, "return to the title screen"),
-  );
-  title.classList.add("control-panel-to-title");
-  header.append(brand, back, tools, title);
+  header.append(brand, menu.el);
 
   // ---- sidebar and main ----
   const body = document.createElement("div");
@@ -334,14 +312,15 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       closeQuestions();
       notice.hidden = true;
       notice.textContent = "";
-      setUnread(0);
-      fillRooms();
+      menu.close();
+      unread = 0;
+      menu.refresh();
       drawSidebar();
       show(allowed().find((p) => p.id === last) ?? first());
     },
     go,
     refresh() {
-      fillRooms();
+      menu.close();
       drawSidebar();
       if (current && !allowed().includes(current)) {
         // A page you may no longer use drops what it held, even with changes.
@@ -356,11 +335,13 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
       }
     },
     close() {
+      menu.close();
       closeQuestions();
       current?.onHide?.();
       current = null;
     },
     reset() {
+      menu.close();
       closeQuestions();
       current?.onHide?.();
       current = null;
@@ -368,7 +349,8 @@ export function createControlPanel(opts: ControlPanelOptions): ControlPanel {
     },
     noteIm() {
       if (root.isConnected) {
-        setUnread(unread + 1);
+        unread++;
+        menu.refresh();
       }
     },
     closeQuestions,
