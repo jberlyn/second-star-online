@@ -24,6 +24,7 @@ import type { Assets } from "../assets.ts";
 import { action } from "./action.ts";
 import { artImg } from "./stage.ts";
 
+export const HP_FILL_ART = 151;
 export const BARS_RECT = { x: 590, y: 60, w: 210, h: 50 } as const;
 /** The transparent HP/SP slot of Internal #186: stage x 600-789, 189 px wide. */
 const SLOT_X = 600;
@@ -76,9 +77,17 @@ export function grouped(n: number): string {
   return Math.trunc(n).toLocaleString("en-US");
 }
 
+export function hpLabel(hp: number, max: number): string {
+  return `${grouped(hp)} / ${grouped(max)} HP`;
+}
+
+export function barRatio(value: number, max: number): number {
+  return max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+}
+
 /** A bar's slot width in pixels for a value, as a percentage of its maximum. */
 function fillWidth(value: number, max: number): string {
-  const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  const ratio = barRatio(value, max);
   return `${Math.round(ratio * SLOT_W * 100) / 100}px`;
 }
 
@@ -90,7 +99,7 @@ export function createBars(a: Assets): Bars {
   const img = (n: number) => artImg(a.ui("internal", n));
   // Score channels: 38/39 tracks, 62/64 fills; the XP track and fill take 1.6's power bar
   // channels (36, 63).
-  const hpFill = img(151);
+  const hpFill = img(HP_FILL_ART);
   hpFill.classList.add("bar-fill-img");
   const spFill = img(153);
   spFill.classList.add("bar-fill-img");
@@ -190,7 +199,7 @@ export function createBars(a: Assets): Bars {
       xpFillBox.style.width = need === null ? fillWidth(1, 1) : fillWidth(v.exp, v.expNeeded);
       hpText.textContent = hull
         ? `Hull ${grouped(hull.hp)} / ${grouped(hull.max)}`
-        : `${grouped(v.hp)} / ${grouped(v.hpMax)} HP`;
+        : hpLabel(v.hp, v.hpMax);
       spText.textContent = `${grouped(v.sp)} / ${grouped(v.spMax)} SP`;
       xpText.textContent =
         need === null ? `${grouped(have)} XP` : `${grouped(have)} / ${grouped(need)} XP`;

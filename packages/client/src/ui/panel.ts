@@ -54,7 +54,7 @@ import {
 import { type Assets, drawSprite } from "../assets.ts";
 import { type Sfx, SOUND } from "../sfx.ts";
 import { action as tagAction } from "./action.ts";
-import { grouped } from "./bars.ts";
+import { grouped, HP_FILL_ART } from "./bars.ts";
 import { createHoverTips, type HoverTips } from "./hovertip.ts";
 import { createSpellbook, type Spellbook } from "./spellbook.ts";
 import { artImg } from "./stage.ts";
@@ -302,7 +302,7 @@ export function createPanel(a: Assets, act: PanelActions): Panel {
   // this layer. The hover tips share it, framed by the item menu's own background (#50).
   const menuLayer = document.createElement("div");
   menuLayer.className = "menu-layer";
-  const tips = createHoverTips(menuLayer, a.ui("inventory", 50));
+  const tips = createHoverTips(menuLayer, a.ui("inventory", 50), a.ui("internal", HP_FILL_ART));
 
   // ---- tabs (Internal #130-133; highlights #206-#209 at their tab) ----------------------
   // The build cuts each bitmap out of its wood with a mask and erases the four copies baked into #186, so

@@ -135,22 +135,26 @@ describe("the playfield's hover tip", () => {
     const s = await onMap();
     s.at("pointermove", s.you);
     s.frame();
-    expect(s.tip.querySelector("progress")).toBeNull();
-    for (const hp of [15, 7]) {
+    expect(s.tip.querySelector(".hover-tip-hp")).toBeNull();
+    for (const hp of [1_500, 700]) {
       s.receive({
         t: "delta",
         events: [
-          { e: "tooltipHealth", players: [{ id: "me", health: { hp, max: 20 } }], monsters: [] },
+          { e: "tooltipHealth", players: [{ id: "me", health: { hp, max: 2_000 } }], monsters: [] },
         ],
       });
       s.frame();
-      const bar = s.tip.querySelector("progress");
-      expect(bar?.value).toBe(hp);
-      expect(bar?.max).toBe(20);
+      const bar = s.tip.querySelector(".hover-tip-hp");
+      expect(bar?.querySelector<HTMLElement>(".hp-fill")?.style.width).toBe(
+        hp === 1_500 ? "75%" : "35%",
+      );
+      expect(bar?.querySelector(".bar-value")?.textContent).toBe(
+        hp === 1_500 ? "1,500 / 2,000 HP" : "700 / 2,000 HP",
+      );
     }
     s.receive({ t: "delta", events: [{ e: "tooltipHealth", players: [], monsters: [] }] });
     s.frame();
-    expect(s.tip.querySelector("progress")).toBeNull();
+    expect(s.tip.querySelector(".hover-tip-hp")).toBeNull();
     expect(s.tip.textContent).toBe("Me");
   });
 

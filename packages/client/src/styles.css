@@ -3227,12 +3227,26 @@ body {
   pointer-events: none;
 }
 .menu-layer .hover-tip .hover-tip-hp {
+  position: relative;
+  width: max-content;
+  min-width: 72px;
+  margin: 2px auto;
+  overflow: visible;
+}
+.hover-tip-hp .bar-fill {
+  position: absolute;
+  height: 100%;
+}
+.hover-tip-hp .bar-fill img {
+  height: 8px;
+  margin-top: -3px;
+}
+.hover-tip-hp .bar-value {
+  position: relative;
   display: block;
-  width: 100%;
-  min-width: 48px;
-  height: 5px;
-  margin: 2px 0;
-  accent-color: #e34c55;
+  visibility: visible;
+  padding: 0 2px;
+  box-sizing: border-box;
 }
 /* Subtle bound hotkey hint on panel tab tooltips. */
 .menu-layer .hover-tip .hover-tip-key {

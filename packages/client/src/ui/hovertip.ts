@@ -16,6 +16,9 @@
 
 import type { TooltipHealth } from "@secondstaronline/shared";
 
+import { barRatio, hpLabel } from "./bars.ts";
+import { artImg } from "./stage.ts";
+
 const STAGE_W = 800;
 const STAGE_H = 600;
 /** The tip's top-left corner from the pointer's tip: level with it, below the arrow. */
@@ -53,6 +56,7 @@ export interface HoverTips {
   hide(): void;
   /** Player Settings → Accessibility → Larger hover tips. */
   setLarge(on: boolean): void;
+  setColorblind(on: boolean): void;
   /** While this returns true no tip shows (the item menu is open, an item is being dragged). */
   blocked: () => boolean;
   /** The tip element. */
@@ -69,7 +73,7 @@ export function moreItems(n: number): string {
 }
 
 /** `frame` is the URL of the item menu's background, whose border is the tip's frame. */
-export function createHoverTips(layer: HTMLElement, frame: string): HoverTips {
+export function createHoverTips(layer: HTMLElement, frame: string, hpFillArt: string): HoverTips {
   const tip = document.createElement("div");
   tip.className = "hover-tip";
   tip.hidden = true;
@@ -104,11 +108,18 @@ export function createHoverTips(layer: HTMLElement, frame: string): HoverTips {
         const key = `hp:${value.label}\u0000${hp}/${max}`;
         if (key !== shown) {
           shown = key;
-          const bar = document.createElement("progress");
-          bar.className = "hover-tip-hp";
-          bar.max = Math.max(1, max);
-          bar.value = max > 0 ? Math.max(0, hp) : 1;
-          bar.setAttribute("aria-label", `${hp} of ${max} HP`);
+          const bar = document.createElement("div");
+          bar.className = "bar-track hover-tip-hp";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill hp-fill";
+          fill.style.width = `${(max > 0 ? barRatio(hp, max) : 1) * 100}%`;
+          const art = artImg(hpFillArt);
+          art.classList.add("bar-fill-img");
+          fill.append(art);
+          const label = document.createElement("span");
+          label.className = "bar-value";
+          label.textContent = hpLabel(hp, max);
+          bar.append(fill, label);
           tip.replaceChildren(document.createTextNode(value.label), bar);
         }
         return;
@@ -170,6 +181,9 @@ export function createHoverTips(layer: HTMLElement, frame: string): HoverTips {
     blocked: () => false,
     setLarge(on) {
       tip.classList.toggle("hover-tip-large", on);
+    },
+    setColorblind(on) {
+      tip.classList.toggle("bars-colorblind", on);
     },
     attach(target, text) {
       const read = () => (typeof text === "function" ? text() : text);

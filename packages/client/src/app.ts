@@ -1271,6 +1271,7 @@ export function runApp(root: HTMLElement, assets: Assets, conn: Connection): App
     chat.setTextSize(next.chatTextSize);
     chat.setTimestamps(next.chatTimestamps);
     panel.tips.setLarge(next.largerHoverTips);
+    panel.tips.setColorblind(next.colorblindBars);
     if (!next.rememberWindowPositions) {
       windows.resetPositions();
     }

@@ -203,7 +203,7 @@ describe("the right panel (frames 50-65)", () => {
   });
   test("design change: the tip stays on the stage, sliding left at the right edge and flipping up at the bottom", () => {
     const layer = document.createElement("div");
-    const tips = createHoverTips(layer, "/frame.png");
+    const tips = createHoverTips(layer, "/frame.png", "/hp.png");
     // happy-dom does no layout: give the box a size.
     Object.defineProperty(tips.el, "offsetWidth", { value: 60 });
     Object.defineProperty(tips.el, "offsetHeight", { value: 17 });

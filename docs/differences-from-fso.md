@@ -719,7 +719,7 @@ Deliberate changes to how the game plays, what it contains, or where it runs.
 
 #### Optional HP bars in character hover tips
 - **Kind:** Other
-- **What you notice:** When the operator enables HP bars for a character type, hovering over it shows its current health as a bar.
+- **What you notice:** When the operator enables HP bars for a character type, hovering over it shows a compact bar with current and maximum HP. The bar uses the main HUD’s HP art, colour-blind palette and number format.
 - **1.6:** Hovering showed a name. Radar could report HP in chat.
 - **SSO:** Server Settings → Tooltips independently enables HP bars for monsters, NPCs and players. Classic leaves all three off. The server sends current and maximum HP to players on the same map for enabled categories. Radar follows the same settings when reporting HP. The public content download carries placeholder species HP.
 - **Why:** Operators can show health without requiring every world to publish it.
