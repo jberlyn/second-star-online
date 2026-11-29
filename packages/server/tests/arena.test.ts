@@ -9,7 +9,7 @@ import { DEFAULT_DEATH_DROPS, type DeltaEvent, type ServerMsg } from "@secondsta
 import { helpLines } from "../src/game.ts";
 import { type ChatDeps, handleChat } from "../src/systems/chat/chat.ts";
 import { checkDeath } from "../src/systems/progression/vitals.ts";
-import type { Player, Room } from "../src/systems/world/world.ts";
+import { type Player, type Room, refreshWalk } from "../src/systems/world/world.ts";
 import { player, rngByN, setup, testMap } from "./helpers/sim.ts";
 
 type Out = { to: string; msg: ServerMsg }[];
@@ -61,6 +61,22 @@ function scene(opts: {
 }
 
 describe("Challenge and quit", () => {
+  test("Challenge never hops onto an arena tile the map forces blocked", () => {
+    // Two arena tiles, and a roll that would take the first; (4, 4) is forced blocked, so the
+    // only pick left is (6, 4).
+    const s = scene({
+      arena: [
+        [4, 4],
+        [6, 4],
+      ],
+      rng: rngByN({ 2: [1] }),
+    });
+    s.map.walkOverrides = [{ x: 4, y: 4, walk: false }];
+    refreshWalk(s.map);
+    s.say(s.bob, "Challenge");
+    expect([s.bob.x, s.bob.y]).toEqual([6, 4]);
+  });
+
   test("Challenge: '<name> has entered the arena!' to the map, the challenger too, then the hop", () => {
     const s = scene({ rng: rngByN({ 17: [4], 12: [4] }) });
     const out = s.say(s.bob, "Challenge");

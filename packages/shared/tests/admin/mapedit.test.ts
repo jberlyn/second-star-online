@@ -109,6 +109,8 @@ describe("the walkability brush", () => {
     expect(JSON.stringify(cleared)).toBe(JSON.stringify(m));
     expect(paintWalk(m, 4, 4, "clear")).toBe(m);
     expect(paintWalk(m, 18, 4, "block")).toBe(m);
+    expect(paintWalk(m, Number.NaN, 4, "block")).toBe(m);
+    expect(paintWalk(m, 2.5, 4, "block")).toBe(m);
     // The map given is never changed.
     expect("walkOverrides" in m).toBe(false);
   });

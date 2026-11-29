@@ -5,6 +5,7 @@ import { editorMapSchema } from "../../src/protocol/admin.ts";
 import { blankMap, editorMapError } from "../../src/rules/admin/worldedit.ts";
 import { TILE_DEFAULTS } from "../../src/rules/core/tiles.ts";
 import {
+  applyWalkOverrides,
   footWalkGrid,
   isWalkable,
   mapWalkGrid,
@@ -73,6 +74,26 @@ describe("per-map walkability overrides", () => {
     // Water painted onto a forced-walkable grass cell keeps it walkable.
     const flooded = withTile(paved, 3, 2, "W1") as string[];
     expect(isWalkable(mapWalkGrid(flooded, cut, overrides), 3, 2)).toBe(true);
+  });
+
+  test("a changed walkable list (a publish) keeps the overrides on top", () => {
+    const [l1, l2] = layers();
+    const overrides: WalkOverride[] = [
+      { x: 8, y: 8, walk: false },
+      { x: 3, y: 2, walk: true },
+    ];
+    // A world whose walkable list holds nothing: every tile blocks, but the overrides stand.
+    const grid = mapWalkGrid(l1, l2, overrides, "NOTHING\r");
+    expect(isWalkable(grid, 3, 2)).toBe(true);
+    expect(isWalkable(grid, 8, 8)).toBe(false);
+    expect(isWalkable(grid, 9, 9)).toBe(false);
+  });
+
+  test("a cell that isn't a whole number is never applied", () => {
+    const [l1, l2] = layers();
+    const grid = applyWalkOverrides(footWalkGrid(l1, l2), [{ x: 1.5, y: 1, walk: false }]);
+    expect(grid).toEqual(footWalkGrid(l1, l2));
+    expect(Object.keys(grid[0] as boolean[])).toHaveLength(17);
   });
 
   test("the grid a caller passes in is not changed", () => {
@@ -162,6 +183,9 @@ describe("override brushes", () => {
       { x: 5, y: 2, walk: true },
     ]);
     expect(withWalkOverride(list, 18, 1, "block")).toEqual(list);
+    // Only whole-numbered cells: a fraction or NaN changes nothing.
+    expect(withWalkOverride(list, 1.5, 2, "block")).toEqual(list);
+    expect(withWalkOverride(list, Number.NaN, 2, "block")).toEqual(list);
   });
 
   test("a footprint's cells lose their overrides; the rest stay", () => {

@@ -128,8 +128,8 @@ export function applyWalkOverrides(
 ): boolean[][] {
   const out = grid.map((row) => [...row]);
   for (const o of overrides ?? []) {
-    const row = out[o.y - 1];
-    if (row && o.x >= 1 && o.x <= MAP_WIDTH) {
+    const row = Number.isInteger(o.y) ? out[o.y - 1] : undefined;
+    if (row && Number.isInteger(o.x) && o.x >= 1 && o.x <= MAP_WIDTH) {
       row[o.x - 1] = o.walk;
     }
   }
@@ -165,14 +165,7 @@ export function walkOverridesError(list: readonly WalkOverride[]): string | null
   }
   const seen = new Set<number>();
   for (const o of list) {
-    if (
-      !Number.isInteger(o.x) ||
-      !Number.isInteger(o.y) ||
-      o.x < 1 ||
-      o.x > MAP_WIDTH ||
-      o.y < 1 ||
-      o.y > MAP_HEIGHT
-    ) {
+    if (!onMap(o.x, o.y)) {
       return `A walkability override at (${o.x}, ${o.y}) is not on the map.`;
     }
     if (typeof o.walk !== "boolean") {
@@ -190,6 +183,18 @@ export function walkOverridesError(list: readonly WalkOverride[]): string | null
 /** The override list in its saved order (row by row, left to right), copied. */
 export function sortWalkOverrides(list: readonly WalkOverride[]): WalkOverride[] {
   return list.map((o) => ({ x: o.x, y: o.y, walk: o.walk })).sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/** Whether (x, y) is a whole-numbered cell of the 17 × 12 map. */
+export function onMap(x: number, y: number): boolean {
+  return (
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    x >= 1 &&
+    x <= MAP_WIDTH &&
+    y >= 1 &&
+    y <= MAP_HEIGHT
+  );
 }
 
 /** The override at (x, y), or undefined. */
@@ -211,10 +216,10 @@ export function withWalkOverride(
   y: number,
   brush: WalkBrush,
 ): WalkOverride[] {
-  const rest = (list ?? []).filter((o) => !(o.x === x && o.y === y));
-  if (x < 1 || x > MAP_WIDTH || y < 1 || y > MAP_HEIGHT) {
+  if (!onMap(x, y)) {
     return sortWalkOverrides(list ?? []);
   }
+  const rest = (list ?? []).filter((o) => !(o.x === x && o.y === y));
   return sortWalkOverrides(brush === "clear" ? rest : [...rest, { x, y, walk: brush === "walk" }]);
 }
 

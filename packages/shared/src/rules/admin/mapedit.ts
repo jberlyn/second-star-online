@@ -7,7 +7,7 @@
  */
 import { MAP_HEIGHT, MAP_WIDTH } from "../../constants.ts";
 import { TILE_DEFAULTS } from "../core/tiles.ts";
-import { type WalkBrush, walkOverrideAt, withWalkOverride } from "../core/walk.ts";
+import { onMap, type WalkBrush, walkOverrideAt, withWalkOverride } from "../core/walk.ts";
 import { type EditorMap, paint } from "./worldedit.ts";
 
 /** A layer index: 0-2 are layers 1-3, 3 is layer S. */
@@ -86,7 +86,7 @@ export function brush(
  * map with no overrides left names none.
  */
 export function paintWalk(map: EditorMap, x: number, y: number, kind: WalkBrush): EditorMap {
-  if (x < 1 || x > MAP_WIDTH || y < 1 || y > MAP_HEIGHT) {
+  if (!onMap(x, y)) {
     return map;
   }
   const now = walkOverrideAt(map.walkOverrides, x, y);

@@ -430,7 +430,7 @@ describe("the plain-language World page", () => {
       t.q<HTMLSelectElement>("#world-layer").closest<HTMLElement>(".control-panel-field")?.hidden,
     ).toBe(true);
     expect([...brush.options].map((o) => o.value)).toEqual(["block", "walk", "clear"]);
-    expect(t.q(".world-tool-help").textContent).toContain("boats, airships, spells and arrows");
+    expect(t.q(".world-tool-help").textContent).toContain("boats and airships keep to the tiles");
     const note = t.q<HTMLElement>(".world-walk-note");
     expect(note.textContent).toContain("nothing is forced yet");
     const pick = (b: string) => {
@@ -463,6 +463,37 @@ describe("the plain-language World page", () => {
       { x: 6, y: 2, walk: true },
       { x: 3, y: 4, walk: false },
     ]);
+  });
+
+  test("a Walkability drag is one undo step, and a cancelled drag leaves the map as it was", () => {
+    const t = page();
+    t.open(blankMap(1000, 992));
+    const tool = t.q<HTMLSelectElement>("#world-tool");
+    tool.value = "walk";
+    tool.dispatchEvent(new Event("change"));
+    const c = t.q<HTMLCanvasElement>(".world-canvas");
+    const at = (x: number, y: number) => ({
+      clientX: (x - 1) * 32 + 5,
+      clientY: (y - 1) * 32 + 5,
+      bubbles: true,
+    });
+    c.dispatchEvent(new MouseEvent("pointerdown", at(2, 3)));
+    for (const x of [3, 4, 5]) {
+      c.dispatchEvent(new MouseEvent("pointermove", at(x, 3)));
+    }
+    c.dispatchEvent(new MouseEvent("pointerup", at(5, 3)));
+    const note = t.q<HTMLElement>(".world-walk-note");
+    expect(note.textContent).toContain("4 tiles forced blocked");
+    // One undo takes back the whole drag.
+    t.q<HTMLButtonElement>('[data-action="world-undo"]').click();
+    expect(note.textContent).toContain("nothing is forced yet");
+    expect(t.q<HTMLButtonElement>('[data-action="world-save"]').disabled).toBe(true);
+    // A drag the pointer is taken from leaves nothing behind.
+    c.dispatchEvent(new MouseEvent("pointerdown", at(7, 7)));
+    c.dispatchEvent(new MouseEvent("pointermove", at(8, 7)));
+    c.dispatchEvent(new MouseEvent("pointercancel", at(8, 7)));
+    expect(note.textContent).toContain("nothing is forced yet");
+    expect(t.q<HTMLButtonElement>('[data-action="world-save"]').disabled).toBe(true);
   });
 
   test("a map opened with forced tiles keeps them through a save, and clearing them all saves none", () => {

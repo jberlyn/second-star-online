@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 
 import {
+  blocksPlayer,
   type ContentMapsView,
   footWalkGrid,
   type ServerMsg,
@@ -19,17 +20,21 @@ import { setRole } from "../src/persistence/accounts.ts";
 import { type Db, openDatabase } from "../src/persistence/database.ts";
 import { findMapByCoords, saveMap, saveMapWalkOverrides } from "../src/persistence/maps.ts";
 import { migrate } from "../src/persistence/migrations.ts";
+import { editorView } from "../src/systems/admin/worldedit.ts";
+import { demolish } from "../src/systems/housing/houses.ts";
 import { actionIntent, type ItemCtx, useIntent } from "../src/systems/inventory/items.ts";
 import { nextStep } from "../src/systems/monsters/ai.ts";
 import { type MonsterSlot, species } from "../src/systems/monsters/slots.ts";
 import { refusesTile } from "../src/systems/monsters/spawn.ts";
 import { setHeld, walkWorld } from "../src/systems/movement/movement.ts";
+import { crossMapEdge } from "../src/systems/world/tick.ts";
 import {
   mapView,
   type Player,
   type Room,
   refreshWalk,
   setTile,
+  toWorldMap,
   type WorldMap,
 } from "../src/systems/world/world.ts";
 import { prepareScenarioMap } from "./helpers/scenario-map.ts";
@@ -197,8 +202,63 @@ describe("on foot (end to end)", () => {
     expect(map.walk[5 - 1]?.[4 - 1]).toBe(false);
     setTile(world, map, 1, 4, 5, "G1");
     expect(map.walk[5 - 1]?.[4 - 1]).toBe(false);
-    // Overrides are on-foot only: the airship grid is the tiles' alone.
-    expect(map.walkAir[3 - 1]?.[6 - 1]).toBe(true);
+    // Overrides are on-foot only: the airship grid is the tiles' alone. A forced-blocked cell
+    // stays open to an airship, and an airship-blocking tile (D8) forced walkable stays shut.
+    expect(map.walk[5 - 1]?.[4 - 1]).toBe(false);
+    expect(map.walkAir[5 - 1]?.[4 - 1]).toBe(true);
+    setTile(world, map, 2, 6, 3, "D8");
+    expect(map.walk[3 - 1]?.[6 - 1]).toBe(true);
+    expect(map.walkAir[3 - 1]?.[6 - 1]).toBe(false);
+  });
+
+  test("an edge crossing lands by the overrides on foot, and by the tiles aboard a boat", () => {
+    const cross = (overrides: WalkOverride[], vehicle: "Boat" | null, toY: number) => {
+      const west = coast([]);
+      // East of the edge: water from column 1, grass from column 5.
+      const east = testMap("x1001y992", [], (x) => (x < 5 ? "W1" : "G1"));
+      east.walkOverrides = overrides;
+      refreshWalk(east);
+      const { world, join, deps } = setup([west, east]);
+      const p = player("Ann", west, 17, toY);
+      join(p);
+      p.vehicle = vehicle;
+      crossMapEdge(world, deps, {
+        player: p,
+        outcome: { kind: "edge", facing: "E", toX: 1, toY, dmx: 1, dmy: 0 },
+      });
+      return p.map.name;
+    };
+    // On foot: plain water refuses, forced-walkable water takes them.
+    expect(cross([], null, 5)).toBe("x1000y992");
+    expect(cross([{ x: 1, y: 5, walk: true }], null, 5)).toBe("x1001y992");
+    // A boat still crosses onto water a block override covers: it keeps to the tiles.
+    expect(cross([{ x: 1, y: 6, walk: false }], "Boat", 6)).toBe("x1001y992");
+  });
+
+  test("a blocking item still blocks a forced-walkable cell", () => {
+    const s = scene();
+    expect(blocksPlayer("Windmill", { level: 1, skills: [] })).toBe(true);
+    s.map.ground.push({ id: "w", item: "Windmill", x: 8, y: 5, kind: "admin", expiresAt: null });
+    step(s, s.ann, "R");
+    expect([s.ann.x, s.ann.y]).toEqual([7, 5]);
+  });
+
+  test("a map loads its overrides in row order, so the World page compares them as saved", () => {
+    const base = coast([]);
+    const m = toWorldMap({
+      id: base.id,
+      name: base.name,
+      title: "",
+      layers: base.layers,
+      walkOverrides: [
+        { x: 9, y: 7, walk: false },
+        { x: 2, y: 1, walk: true },
+      ],
+    });
+    expect(editorView(m, 1000, 992).walkOverrides).toEqual([
+      { x: 2, y: 1, walk: true },
+      { x: 9, y: 7, walk: false },
+    ]);
   });
 
   test("the map view carries the overrides to the client; a map with none names none", () => {
@@ -406,16 +466,10 @@ describe("a house built over overrides", () => {
     ]);
   });
 
-  test("clears the overrides in its footprint for good; the rest stay", async () => {
-    // A Small House hovered at (10, 4) covers x 9-11, y 3-5; its door and exit are inside it.
-    const inside = [
-      { x: 9, y: 3, walk: false },
-      { x: 10, y: 5, walk: false },
-      { x: 11, y: 4, walk: true },
-    ];
-    const outside = [{ x: 2, y: 9, walk: false }];
+  /** Bob builds `deed` hovered at (10, 4) (footprint x 9-11, y 3-5) over `overrides`. */
+  async function build(deed: string, overrides: WalkOverride[]) {
     const rec = findMapByCoords(db, 1000, 992) as NonNullable<ReturnType<typeof findMapByCoords>>;
-    saveMapWalkOverrides(db, rec.id, [...inside, ...outside], NOW);
+    saveMapWalkOverrides(db, rec.id, overrides, NOW);
     const sent: { to: string; msg: ServerMsg }[] = [];
     const g = createGame({
       db,
@@ -445,11 +499,24 @@ describe("a house built over overrides", () => {
     g.enter(id, false);
     g.intent(id, { t: "mapReady" });
     const p = g.world.players.get(id) as Player;
-    p.char.bag[2] = { item: "Small House Deed", qty: 1 };
-    expect(p.map.walk[5 - 1]?.[10 - 1]).toBe(false);
+    p.char.bag[2] = { item: deed, qty: 1 };
+    const before = p.map.walk.map((r) => [...r]);
     g.intent(id, { t: "use", slot: 3 });
     g.intent(id, { t: "placeHouse", slot: 3, x: 10, y: 4 });
     expect(findMapByCoords(db, 1000, 992, 1)).not.toBeNull();
+    return { p, id, sent, before, g };
+  }
+
+  test("clears the overrides in its footprint for good; the rest stay", async () => {
+    // A Small House's door and exit are inside its footprint.
+    const inside = [
+      { x: 9, y: 3, walk: false },
+      { x: 10, y: 5, walk: false },
+      { x: 11, y: 4, walk: true },
+    ];
+    const outside = [{ x: 2, y: 9, walk: false }];
+    const { p, id, sent, before, g } = await build("Small House Deed", [...inside, ...outside]);
+    expect(before[5 - 1]?.[10 - 1]).toBe(false);
     expect(p.map.walkOverrides).toEqual(outside);
     expect(findMapByCoords(db, 1000, 992)?.walkOverrides).toEqual(outside);
     // The house's walls block and its exit tile opens, as their tiles say.
@@ -461,5 +528,25 @@ describe("a house built over overrides", () => {
     const snaps = sent.filter((o) => o.to === id && o.msg.t === "snapshot");
     const last = snaps[snaps.length - 1]?.msg;
     expect(last?.t === "snapshot" ? last.map.walkOverrides : null).toEqual(outside);
+    // Demolishing the house does not bring the cleared overrides back.
+    demolish(g.world, "xH11000yH1992", (n) => g.world.rooms.get(n)?.map ?? null);
+    expect(p.map.walkOverrides).toEqual(outside);
+    const bare = footWalkGrid(p.map.layers[0], p.map.layers[1]);
+    for (const c of inside) {
+      expect(p.map.walk[c.y - 1]?.[c.x - 1]).toBe(bare[c.y - 1]?.[c.x - 1] as boolean);
+    }
+  });
+
+  test("a fixture outside the footprint (a Small Shop's Street Lamp) keeps the override under it", async () => {
+    // The lamp stands at (9, 6), one row below the footprint; the corners are just inside it.
+    const lamp = { x: 9, y: 6, walk: true };
+    const { p } = await build("Small Shop Deed", [
+      { x: 9, y: 3, walk: true },
+      { x: 11, y: 5, walk: true },
+      lamp,
+    ]);
+    expect(p.map.ground.some((g) => g.item === "Street Lamp" && g.x === 9 && g.y === 6)).toBe(true);
+    expect(p.map.walkOverrides).toEqual([lamp]);
+    expect(findMapByCoords(db, 1000, 992)?.walkOverrides).toEqual([lamp]);
   });
 });

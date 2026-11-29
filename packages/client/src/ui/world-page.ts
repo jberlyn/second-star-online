@@ -34,6 +34,7 @@ import {
   FOG_TEXTURES,
   fillRect,
   floodFill,
+  footBlocked,
   isPaletteCode,
   itemSprite,
   type LayerIndex,
@@ -139,7 +140,7 @@ const TOOL_HELP: Record<Tool, string> = {
   pick: "Eyedropper: click a tile on the map to paint with it.",
   select: "Select: drag a box, then Copy, Cut or Clear it.",
   paste: "Paste: click where the top-left corner of the copy goes.",
-  walk: "Walkability: click or drag over tiles to block them or let walkers through, whatever the tile is. Clear puts a tile back to what its tile says. Players and monsters on foot follow it; boats, airships, spells and arrows keep to the tiles.",
+  walk: "Walkability: click or drag over tiles to block them or let walkers through, whatever the tile is. Clear puts a tile back to what its tile says. Players and monsters on foot follow it; boats and airships keep to the tiles, and arrows, spells, exits and warps work as they always do.",
   place: "Click the tile on the map.",
 };
 
@@ -1129,9 +1130,8 @@ export function createWorldPage(actions: WorldPageActions, assets: Assets | null
     if (o) {
       return o.walk ? " · forced walkable" : " · forced blocked";
     }
-    return mapWalkGrid(m.layers[0], m.layers[1])[y - 1]?.[x - 1] === true
-      ? ""
-      : " · players can't walk here";
+    // No override: the tile rule for this one tile (`mapWalkGrid`'s own test).
+    return footBlocked(codeAt(m, 0, x, y), codeAt(m, 1, x, y)) ? " · players can't walk here" : "";
   };
   const tileAtEvent = (e: PointerEvent | MouseEvent) => {
     const r = canvas.getBoundingClientRect();

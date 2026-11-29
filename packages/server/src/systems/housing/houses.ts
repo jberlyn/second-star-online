@@ -18,6 +18,7 @@ import {
   houseDrop,
   houseType,
   houseTypeOf,
+  inFootprint,
   invDelSlot,
   isFootprint,
   isHouseMap,
@@ -222,11 +223,14 @@ export function placeHouseIntent(
   invDelSlot(p.char.bag, slot - 1, 1);
   p.invDirty = true;
   // 4. The tiles, each only where layer 2 still holds `TILE_DEFAULTS.empty`. The walkability
-  //    overrides inside the footprint (its tiles, its door and exit) go first, for good: its walls
-  //    and doors then behave as their tiles say, and a demolition does not bring them back.
-  const footprint = [...plan.tiles, ...plan.outdoorItems];
+  //    overrides inside the footprint (the type's w×h from the anchor, whatever tiles it paints)
+  //    go first, for good: its walls and doors then behave as their tiles say, and a demolition
+  //    does not bring them back. A fixture outside it (a Small Shop's Street Lamp) clears nothing.
   const was = m.walkOverrides ?? [];
-  const kept = withoutWalkOverrides(was, footprint);
+  const kept = withoutWalkOverrides(
+    was,
+    was.filter((o) => inFootprint(type, check.anchor, o.x, o.y)),
+  );
   if (kept.length !== was.length) {
     setWalkOverrides(m, kept);
     world.tileLog.add(m);

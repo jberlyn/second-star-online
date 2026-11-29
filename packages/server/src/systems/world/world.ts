@@ -241,7 +241,7 @@ export function toWorldMap(
     signs: m.signs ?? ["", "", ""],
     fog: m.fog ?? { ...NO_FOG },
     ...(m.walkOverrides && m.walkOverrides.length > 0
-      ? { walkOverrides: m.walkOverrides.map((o) => ({ ...o })) }
+      ? { walkOverrides: sortWalkOverrides(m.walkOverrides) }
       : {}),
     walk: mapWalkGrid(m.layers[0], m.layers[1], m.walkOverrides),
     walkAir: airshipWalkGrid(m.layers[1]),

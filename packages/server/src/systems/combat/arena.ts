@@ -12,6 +12,7 @@ import {
   challengeCheck,
   type DeltaEvent,
   findArenaTile,
+  isWalkable,
   pickArenaExit,
   quitCheck,
   type Rng,
@@ -103,7 +104,14 @@ export function challenge(world: World, p: Player, rng: Rng): Outgoing[] {
     return early;
   }
   const room = world.rooms.get(p.map.name);
-  const tile = findArenaTile(p.map.layers[0], rng, arenaTileTaken(room, p));
+  // Only a tile a walker can stand on (an arena tile its map forces blocked is left out), as
+  // `quit` and the death exit pick theirs.
+  const taken = arenaTileTaken(room, p);
+  const tile = findArenaTile(
+    p.map.layers[0],
+    rng,
+    (x, y) => !isWalkable(p.map.walk, x, y) || taken(x, y),
+  );
   if (!tile) {
     return checkText(p, { kind: "text", text: ARENA_TEXT.full }) ?? [];
   }
